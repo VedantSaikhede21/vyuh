@@ -98,7 +98,7 @@ const record = {
   takenAt: new Date().toISOString(),
   gpu,
   commit: git('rev-parse --short HEAD'),
-  uncommittedWebFiles: git('status --short -- apps/web packages/sim-core')
+  uncommittedWebFiles: git('status --short -- :/apps/web :/packages/sim-core')
     .split('\n')
     .filter(Boolean),
   shots: [] as { file: string; url: string; simTMs: number }[],
