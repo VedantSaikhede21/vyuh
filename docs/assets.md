@@ -16,34 +16,40 @@ Proof (2026-11-17): `quad-small` rebuilt from its raw source with `--texture-siz
 
 Sizes in KB (1 KB = 1,024 bytes). Original = the raw download's geometry and textures.
 
-| Asset | Shipped as | Source | Author | Licence | Original | Shipped |
-|---|---|---|---|---|---|---|
-| Small quadcopter | `models/quad-small.glb` (WebP) | [DJI Mavic 2 Pro](https://sketchfab.com/3d-models/dji-mavic-2-pro-3e5b8566dbe24f4ba65473179650abd1) | MattMaksymowicz | CC BY 4.0 | 16,279 | 158 |
-| Small quadcopter, pipeline test (not used by the player) | `models/pipeline-test/quad-small.glb` (meshopt + KTX2) | same | same | CC BY 4.0 | 16,279 | 91 |
-| Heavy multirotor | `models/quad-heavy.glb` | [Drone For agriculture (Low Poly)](https://sketchfab.com/3d-models/drone-for-agriculturelow-poly-b6220a9a99d349d5aa64c8e7edef3758) | Bharat Nagar | CC BY 4.0 | 6,458 | 353 |
-| FPV | `models/fpv.glb` | [FPV kamikaze drone Low-poly](https://sketchfab.com/3d-models/fpv-kamikaze-drone-low-poly-87f5bbb5b08641b782bc084ddd4082a7) | Kvasovich | CC BY 4.0 | 6,683 | 358 |
-| Loitering munition | `models/loitering.glb` | [UAV Gerbera [Low-Poly]](https://sketchfab.com/3d-models/uav-gerbera-low-poly-0b619df8b433445f8d22f3c4afdf7758) | Vlarder1 | CC BY 4.0 | 2,106 | 150 |
-| Small fixed-wing | `models/fixed-wing.glb` | [Orlan-10](https://sketchfab.com/3d-models/orlan-10-e2efb223c1814b7291818a9a7b4e80c5) | FLIGHTCLUB (flightclubua) | CC BY 4.0 | 5,319 | 125 |
-| Friendly helicopter | `models/heli.glb` | [Bell Huey helicopter](https://sketchfab.com/3d-models/bell-huey-helicopter-755d8518a06e41b19752c1b54c0da588) | Duane's Mind | CC BY 4.0 | 1,007 | 63 |
-| Birds | `models/bird.glb` | [Crow Ascend](https://sketchfab.com/3d-models/crow-ascend-e2e6d407b18547d2a9ed37a1707042e1) | Lahcen.el | CC BY 4.0 | 240 | 117 |
+| Asset                                                    | Shipped as                                             | Source                                                                                                                             | Author                    | Licence   | Original | Shipped |
+| -------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- | -------- | ------- |
+| Small quadcopter                                         | `models/quad-small.glb` (WebP)                         | [DJI Mavic 2 Pro](https://sketchfab.com/3d-models/dji-mavic-2-pro-3e5b8566dbe24f4ba65473179650abd1)                                | MattMaksymowicz           | CC BY 4.0 | 16,279   | 158     |
+| Small quadcopter, pipeline test (not used by the player) | `models/pipeline-test/quad-small.glb` (meshopt + KTX2) | same                                                                                                                               | same                      | CC BY 4.0 | 16,279   | 91      |
+| Heavy multirotor                                         | `models/quad-heavy.glb`                                | [Drone For agriculture (Low Poly)](https://sketchfab.com/3d-models/drone-for-agriculturelow-poly-b6220a9a99d349d5aa64c8e7edef3758) | Bharat Nagar              | CC BY 4.0 | 6,458    | 353     |
+| FPV                                                      | `models/fpv.glb`                                       | [FPV kamikaze drone Low-poly](https://sketchfab.com/3d-models/fpv-kamikaze-drone-low-poly-87f5bbb5b08641b782bc084ddd4082a7)        | Kvasovich                 | CC BY 4.0 | 6,683    | 358     |
+| Loitering munition                                       | `models/loitering.glb`                                 | [UAV Gerbera [Low-Poly]](https://sketchfab.com/3d-models/uav-gerbera-low-poly-0b619df8b433445f8d22f3c4afdf7758)                    | Vlarder1                  | CC BY 4.0 | 2,106    | 150     |
+| Small fixed-wing                                         | `models/fixed-wing.glb`                                | [Orlan-10](https://sketchfab.com/3d-models/orlan-10-e2efb223c1814b7291818a9a7b4e80c5)                                              | FLIGHTCLUB (flightclubua) | CC BY 4.0 | 5,319    | 125     |
+| Friendly helicopter                                      | `models/heli.glb`                                      | [Bell Huey helicopter](https://sketchfab.com/3d-models/bell-huey-helicopter-755d8518a06e41b19752c1b54c0da588)                      | Duane's Mind              | CC BY 4.0 | 1,007    | 63      |
+| Birds                                                    | `models/bird.glb`                                      | [Crow Ascend](https://sketchfab.com/3d-models/crow-ascend-e2e6d407b18547d2a9ed37a1707042e1)                                        | Lahcen.el                 | CC BY 4.0 | 240      | 117     |
 
 ## Rendering packages
 
 Pre-approved in `docs/plans/realism-plan.md` §7; each licence is checked at install and listed here.
 
-| Package | Version | Licence (checked) | Used by |
-|---|---|---|---|
-| — | | | (none installed yet; R1 adds the Takram test packages) |
+| Package                       | Version | Licence (checked) | Used by                                    |
+| ----------------------------- | ------- | ----------------- | ------------------------------------------ |
+| `@takram/three-atmosphere`    | 0.19.1  | MIT               | R1 test only (`/dev/takram`)               |
+| `@takram/three-clouds`        | 0.7.6   | MIT               | R1 test only                               |
+| `@takram/three-geospatial`    | 0.9.1   | MIT               | R1 test only                               |
+| `postprocessing`              | 6.39.6  | Zlib              | R1 test only                               |
+| `@react-three/postprocessing` | 3.2.2   | MIT               | R1 test only (peer of the Takram packages) |
+
+All five are removed again if R1 ends in path C (`docs/plans/realism-r1-report.md`). The Takram cloud textures (3.8 MB) and Khronos's blue-noise `stbn.bin` are copied into the git-ignored `apps/web/public/dev-takram/`; the copy commands are in that report.
 
 ## Where big files live (proposal, R0 — nothing moved yet)
 
 Limits checked 2026-11-17:
 
-| Option | Free allowance | Catch |
-|---|---|---|
-| Vercel static files (today: `apps/web/public`) | 100 GB / month Fast Data Transfer, served from the CDN, cached or not | CLI source upload capped at 100 MB (Git deployments are built on Vercel from the repo instead); every byte counts against the 100 GB |
-| Supabase Storage (already in the stack) | 1 GB stored, **50 MB per file** | Egress about 5 GB uncached + 5 GB cached a month (docs and pricing page disagree on the split): a 50 MB terrain set at that rate is ~100–200 first visits a month; a free project pauses after a week without activity |
-| Git LFS on GitHub | 10 GiB stored, 10 GiB bandwidth / month (Free plan, current billing docs) | Every CI checkout and Vercel build that pulls the files counts against the bandwidth |
+| Option                                         | Free allowance                                                            | Catch                                                                                                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel static files (today: `apps/web/public`) | 100 GB / month Fast Data Transfer, served from the CDN, cached or not     | CLI source upload capped at 100 MB (Git deployments are built on Vercel from the repo instead); every byte counts against the 100 GB                                                                                   |
+| Supabase Storage (already in the stack)        | 1 GB stored, **50 MB per file**                                           | Egress about 5 GB uncached + 5 GB cached a month (docs and pricing page disagree on the split): a 50 MB terrain set at that rate is ~100–200 first visits a month; a free project pauses after a week without activity |
+| Git LFS on GitHub                              | 10 GiB stored, 10 GiB bandwidth / month (Free plan, current billing docs) | Every CI checkout and Vercel build that pulls the files counts against the bandwidth                                                                                                                                   |
 
 **Recommendation: Git LFS for the files, Vercel's static hosting to serve them.** Big binaries (terrain textures above ~5 MB, tree and house atlases, KTX2 sets) are tracked with LFS by path pattern, so git history stays small while every file stays versioned with the code that reads it. They are still served same-origin from `apps/web/public` through Vercel's CDN (100 GB a month, no CSP change, no second origin to keep in sync). CI does not need them (unit tests read none of them, `actions/checkout` with `lfs: false`), so LFS bandwidth goes only to Vercel builds (one full pull per deploy) and this machine. The offline Docker build keeps working unchanged, because it copies `apps/web/public` after `git lfs pull`.
 

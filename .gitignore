@@ -33,6 +33,10 @@ scripts/models/raw/
 # Basis transcoder, copied from three before dev / build (apps/web/scripts/copy-decoders.ts)
 apps/web/public/basis/
 
+# Takram cloud textures for the throwaway /dev/takram route (realism R1; copy command
+# in docs/plans/realism-r1-report.md). 3.8 MB, not worth committing for a test route.
+apps/web/public/dev-takram/
+
 # editors / OS
 .vscode/*
 !.vscode/extensions.json
