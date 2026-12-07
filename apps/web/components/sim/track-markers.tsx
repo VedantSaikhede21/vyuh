@@ -16,6 +16,7 @@ import { AFFILIATION_STYLE, affiliationOutline } from '@/lib/affiliation';
 import { useHudStore, type TrackView } from '@/lib/sim/store';
 import { useSimRuntime } from './sim-context';
 import { SITES } from '@/lib/theme/scene-colours';
+import { overlayToneMapped } from '@/lib/sim/atmosphere-switch';
 
 const MARKER_M = 22;
 
@@ -59,6 +60,7 @@ function stalkMaterial(aff: Affiliation) {
       color: AFFILIATION_STYLE[aff].hex,
       transparent: true,
       opacity: 0.6,
+      toneMapped: overlayToneMapped(),
     });
     STALKS.set(aff, m);
   }
@@ -122,6 +124,7 @@ function TrackMarker({
             transparent
             opacity={track.markedDetected ? 0.7 : 0.9}
             depthWrite={false}
+            toneMapped={overlayToneMapped()}
           />
         </mesh>
       </Billboard>
@@ -129,7 +132,7 @@ function TrackMarker({
       {selected && (
         <mesh position={[top.x, top.y + MARKER_M, top.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[MARKER_M * 1.8, MARKER_M * 2.2, 32]} />
-          <meshBasicMaterial color={SITES.markerStem} />
+          <meshBasicMaterial color={SITES.markerStem} toneMapped={overlayToneMapped()} />
         </mesh>
       )}
     </group>

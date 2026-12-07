@@ -1,6 +1,5 @@
 import {
   Color,
-  ColorManagement,
   Vector2,
   Vector3,
   type Camera,
@@ -12,39 +11,49 @@ import {
 import type { AtmosphereLook } from './atmosphere-look';
 import { atmosEnabled } from './atmosphere-switch';
 
-// The physical fog chunk (atmosphere step 2, direction §3.2–3.3). It replaces
-// three's `fog_fragment` in every wrapped material: Beer–Lambert with
-// β = 3.912 / visibility, haze even up to a layer top and thinning above it, the
-// true distance to the camera (not view depth), and air that brightens towards
-// the sun. One uniforms object is shared by every wrapped material; each view's
-// scene writes its own values in `onBeforeRender`, which three calls right
-// before that view draws (drei <View> renders each view's scene on its own).
-// The fog colour is three's own `fogColor`, which three converts per target
-// (sRGB on screen, linear in the EO render target). Maths mirrored in
-// atmosphere-look.ts (`transmittance`, `contactTransmittance`) for tests.
+// The physical fog chunk (atmosphere steps 2–3, direction §3.2–3.3). In every
+// wrapped material it blends towards the air in linear light, right before tone
+// mapping (step 3, decision 184): Beer–Lambert with β = 3.912 / visibility, haze
+// even up to a layer top and thinning above it, the true distance to the camera
+// (not view depth), and air brightened towards the sun by a broad glow (Quilez)
+// and a forward Mie lobe (Henyey–Greenstein). The sky dome adds the same air at
+// its horizon, so ground and sky meet without a seam and pass through the same
+// tone curve. One uniforms object is shared by every wrapped material; each
+// view's scene writes its own values in `onBeforeRender`, which three calls
+// right before that view draws (drei <View> renders each view's scene on its
+// own). All colours here are linear. Maths mirrored in atmosphere-look.ts
+// (`transmittance`, `contactTransmittance`) for tests.
 
 /** What a material is: ground (terrain, buildings, trees) or a contact (contrast floor). */
 export type AtmosKind = 'ground' | 'contact';
+
+/** Henyey–Greenstein asymmetry of haze (forward scattering), representative. */
+export const MIE_G = 0.76;
 
 export const ATMOS_UNIFORMS = {
   uAtmosBeta: { value: 0 },
   uAtmosTopY: { value: 0 },
   uAtmosFalloff: { value: 1000 },
   uAtmosSunDir: { value: new Vector3(0, 1, 0) },
+  /** Air colour away from the sun (linear): the fog colour and the sky's horizon. */
+  uAtmosAir: { value: new Color() },
   uAtmosSunTint: { value: new Color() },
   uAtmosGlow: { value: 0 },
+  uAtmosMie: { value: 0 },
   uAtmosFloor: { value: 0 },
   uAtmosEdge: { value: new Vector2() },
 };
 
-/** Uniforms and helpers; needs `fogColor` declared before it. */
+/** Uniforms and helpers shared by the fog chunk and the sky dome. */
 export const ATMOS_PARS_GLSL = /* glsl */ `
 uniform float uAtmosBeta;
 uniform float uAtmosTopY;
 uniform float uAtmosFalloff;
 uniform vec3 uAtmosSunDir;
+uniform vec3 uAtmosAir;
 uniform vec3 uAtmosSunTint;
 uniform float uAtmosGlow;
+uniform float uAtmosMie;
 uniform float uAtmosFloor;
 uniform vec2 uAtmosEdge;
 // Mean of exp(-max(y, 0) / H) along a straight path between heights a and b
@@ -58,10 +67,14 @@ float atmosMeanDensity(float a, float b, float H) {
   float above = H * (exp(-l0 / H) - exp(-hi / H));
   return (max(-lo, 0.0) + above) / span;
 }
-// Air colour seen along a direction from the camera: fog colour, brighter near the sun (Quilez).
+// Air seen along a direction from the camera: the air colour, plus sunlight
+// scattered towards the eye (broad glow + forward Mie lobe), linear.
 vec3 atmosAir(vec3 dir) {
-  float s = uAtmosGlow * pow(max(dot(dir, uAtmosSunDir), 0.0), 8.0);
-  return mix(fogColor, uAtmosSunTint, s);
+  float c = dot(dir, uAtmosSunDir);
+  float g = ${MIE_G.toFixed(2)};
+  float hg = (1.0 - g * g) / (12.566 * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5));
+  float s = uAtmosGlow * pow(max(c, 0.0), 8.0) + uAtmosMie * hg;
+  return uAtmosAir + uAtmosSunTint * s;
 }
 `;
 
@@ -91,6 +104,7 @@ const FRAGMENT_PARS = /* glsl */ `
   ${ATMOS_PARS_GLSL}
 #endif`;
 
+/** Runs on the linear lit colour, before tone mapping and the output encoding. */
 const FRAGMENT_BODY = /* glsl */ `
 #ifdef USE_FOG
   vec3 aD = vAtmosWorld - cameraPosition;
@@ -124,7 +138,9 @@ export function patchAtmosphereShader(shader: CompiledShader, kind: AtmosKind): 
       '#include <fog_pars_fragment>',
       `#include <fog_pars_fragment>\n${define}${FRAGMENT_PARS}`,
     )
-    .replace('#include <fog_fragment>', FRAGMENT_BODY);
+    // Linear light: blend before the tone curve and the sRGB encoding (decision 184).
+    .replace('#include <tonemapping_fragment>', `${FRAGMENT_BODY}\n#include <tonemapping_fragment>`)
+    .replace('#include <fog_fragment>', '');
 }
 
 /**
@@ -140,7 +156,7 @@ export function withAtmosphereFog<M extends Material>(material: M, kind: AtmosKi
     prev.call(material, shader, renderer);
     patchAtmosphereShader(shader, kind);
   };
-  material.customProgramCacheKey = () => `${prevKey}|atmos:${kind}`;
+  material.customProgramCacheKey = () => `${prevKey}|atmos2:${kind}`;
   material.userData.atmos = kind;
   return material;
 }
@@ -167,17 +183,14 @@ export function bindAtmosphere(scene: Scene, look: AtmosphereLook): () => void {
     u.uAtmosTopY.value = look.topY;
     u.uAtmosFalloff.value = look.falloffM;
     u.uAtmosSunDir.value.set(...look.sunDir);
+    u.uAtmosAir.value.copy(look.horizon);
+    u.uAtmosSunTint.value.copy(look.sunTint);
     u.uAtmosGlow.value = look.glow;
+    u.uAtmosMie.value = look.mie;
     u.uAtmosFloor.value = look.contactFloor;
     u.uAtmosEdge.value.set(...look.edge);
-    // Same colour space three gives fogColor for this target.
-    look.sunTint.getRGB(u.uAtmosSunTint.value, outputSpace(renderer, target));
   };
   return () => {
     hooked.onBeforeRender = prev;
   };
-}
-
-function outputSpace(renderer: WebGLRenderer, target: WebGLRenderTarget | null): string {
-  return target === null ? renderer.outputColorSpace : ColorManagement.workingColorSpace;
 }

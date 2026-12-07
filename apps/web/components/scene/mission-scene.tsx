@@ -20,6 +20,7 @@ import { atmosphereSite } from '@/lib/sim/atmosphere-look';
 import { environmentLook } from '@/lib/sim/environment-look';
 import { CAMERA_START } from '@/lib/sim/framing';
 import { SimRuntime } from '@/lib/sim/runtime';
+import { rendererToneMapping } from '@/lib/sim/tone-mapping';
 
 /** Radians per second of the slow orbit around the look-at point. */
 const ORBIT_RATE = 0.012;
@@ -109,7 +110,12 @@ export function MissionScene({
   return (
     <Canvas
       dpr={1}
-      gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
+      gl={{
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+        toneMapping: rendererToneMapping(),
+      }}
       style={{ position: 'absolute', inset: 0 }}
     >
       <SimRuntimeContext.Provider value={runtime}>

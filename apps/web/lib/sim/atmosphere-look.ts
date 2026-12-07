@@ -251,28 +251,104 @@ const SKY_NIGHT = new Color(SKY.night);
 const SKY_DUSK = new Color(SKY.dusk);
 const ZENITH_NIGHT = new Color(SKY.zenithNight);
 const ZENITH_DUSK = new Color(SKY.zenithDusk);
-/** Quilez's sun-glow weight; a starting point to tune from stills. */
-const GLOW_WEIGHT = 0.5;
+/** Quilez's broad sun-glow weight; a starting point tuned from stills. */
+const GLOW_WEIGHT = 0.35;
+/** Forward (Mie) lobe weight per unit of haze turbidity (T − 1), representative. */
+const MIE_PER_TURBIDITY = 0.05;
+/** Peak directional-light intensity of a high sun in clean air (three units, as before). */
+const SUN_PEAK_INTENSITY = 1.8;
+
+/** Kasten & Young (1989) relative optical air mass for a sun elevation. */
+export function airMass(elDeg: number): number {
+  const e = Math.max(elDeg, -1);
+  return 1 / (Math.sin((e * Math.PI) / 180) + 0.50572 * (e + 6.07995) ** -1.6364);
+}
+
+/** Wavelengths (µm) standing for the red, green and blue channels. */
+const RGB_UM = [0.68, 0.55, 0.44] as const;
+/** Ångström exponent of haze (λ^−α), representative for continental aerosol. */
+const ANGSTROM = 1.3;
+
+/** Direct sunlight transmittance per channel: Rayleigh + haze along the air mass. */
+export function sunTransmittance(
+  elDeg: number,
+  turbidity: number,
+  altitudeM: number,
+): [number, number, number] {
+  const m = airMass(elDeg);
+  const pressure = Math.exp(-altitudeM / RAYLEIGH_SCALE_HEIGHT_M);
+  const haze550 = (turbidity - 1) * rayleighOpticalDepth(altitudeM);
+  const t = RGB_UM.map((um) => {
+    const l2 = um ** -2;
+    const l4 = l2 * l2;
+    const rayleigh = 0.008569 * l4 * (1 + 0.0113 * l2 + 0.00013 * l4) * pressure;
+    const haze = haze550 * (um / LAMBDA_UM) ** -ANGSTROM;
+    return Math.exp(-(rayleigh + haze) * m);
+  });
+  return [t[0]!, t[1]!, t[2]!];
+}
+
+const luminance = (c: readonly [number, number, number]) =>
+  0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+/** Reference: a 45° sun through clean sea-level air (T = 2) gives full strength. */
+const SUN_REFERENCE = luminance(sunTransmittance(45, 2, 0));
+
+/**
+ * Sunlight after the air (atmosphere step 3, decision 183): the region's sun tint
+ * reddened and dimmed by Rayleigh and haze along the air mass. Twilight colour
+ * below ~6° comes from the same physics (long path, blue scattered out).
+ */
+export function sunLight(
+  elDeg: number,
+  turbidity: number,
+  altitudeM: number,
+  tint: Color,
+): { color: Color; strength: number } {
+  const t = sunTransmittance(elDeg, turbidity, altitudeM);
+  const c = new Color(tint.r * t[0], tint.g * t[1], tint.b * t[2]);
+  const max = Math.max(c.r, c.g, c.b, 1e-6);
+  return {
+    color: c.multiplyScalar(1 / max),
+    strength: Math.min(luminance(t) / SUN_REFERENCE, 1.15),
+  };
+}
 
 export interface AtmosphereLook {
   readonly preset: AtmosPreset;
   readonly region: AtmosRegion;
   readonly layer: Layer;
-  /** Derived Preetham turbidity (step 3's sky reads it). */
+  /** Derived Preetham turbidity (decision 179): sky milkiness and the Mie lobe. */
   readonly turbidity: number;
   readonly beta: number;
   readonly topY: number;
   readonly falloffM: number;
-  /** Fog colour = sky at the horizon (linear). */
+  /** Air colour = fog colour = sky at the horizon (linear). */
   readonly horizon: Color;
+  /** Sky overhead (linear), milkier with turbidity. */
   readonly zenith: Color;
+  /** Exponent of the horizon-to-zenith blend: a thin bright band in clean air, broad in haze. */
+  readonly skyCurve: number;
+  /** Sunlight colour reaching the scene (linear, max channel 1). */
+  readonly sunColor: Color;
+  /** Directional sun intensity (three units). */
+  readonly sunIntensity: number;
   /** Colour the air brightens towards near the sun (linear). */
   readonly sunTint: Color;
   readonly glow: number;
+  readonly mie: number;
   readonly sunDir: [number, number, number];
+  /** Sun disc drawn (above the horizon, not hidden by thick cloud or fog). */
+  readonly sunVisible: boolean;
   readonly contactFloor: number;
   /** Tactical map edge fade, radius start / end in metres; [0, 0] = none. */
   readonly edge: [number, number];
+}
+
+export interface AtmosphereOptions {
+  /** Map edge fade as fractions of the half-size (tactical view). */
+  edgeFade?: readonly [number, number];
+  /** Brightness of the tactical sky and air (decision 167 dims it to 0.42). */
+  tacticalDim?: number;
 }
 
 /** Pure mapping from the sim environment and the site to the air of one view. */
@@ -280,7 +356,7 @@ export function atmosphereLook(
   env: SimEnvironment,
   variant: EnvironmentVariant,
   site: AtmosphereSite,
-  edgeFade?: readonly [number, number],
+  opts: AtmosphereOptions = {},
 ): AtmosphereLook {
   const { azDeg, elDeg } = env.sun;
   const { day, dusk } = daylight(elDeg);
@@ -289,9 +365,14 @@ export function atmosphereLook(
   const month = Number(env.date.slice(5, 7)) || 1;
   const layer = layerFor(preset, region, month);
   const colours = ATMOSPHERE[region][preset];
-  const dim = variant === 'tactical' ? TACTICAL_SKY_DIM : 1;
+  const turbidity = turbidityFor(env.weather.visibilityM, layer, site.floorAltM);
+  // 0 in mountain-clear air (T 1.7), 1 in thick haze (T ≥ 14).
+  const milk = Math.min(Math.max((turbidity - 1.7) / 12.3, 0), 1);
+  const dim = variant === 'tactical' ? (opts.tacticalDim ?? TACTICAL_SKY_DIM) : 1;
   const sunUp = smoothstep(-2, 6, elDeg);
   const cloud = env.weather.cloudPct / 100;
+  const sun = sunLight(elDeg, turbidity, site.floorAltM, new Color(colours.sunTint));
+  const haze = new Color(colours.haze);
   const az = (azDeg * Math.PI) / 180;
   const el = (elDeg * Math.PI) / 180;
   const d = toThree({
@@ -300,25 +381,32 @@ export function atmosphereLook(
     z: Math.cos(az) * Math.cos(el),
   });
   const half = site.sizeM / 2;
+  const edgeFade = opts.edgeFade;
   return {
     preset,
     region,
     layer,
-    turbidity: turbidityFor(env.weather.visibilityM, layer, site.floorAltM),
+    turbidity,
     beta: betaFor(viewVisibilityM(env.weather.visibilityM, variant)),
     topY: site.floorY + layer.baseM,
     falloffM: layer.falloffM,
     horizon: SKY_NIGHT.clone()
-      .lerp(new Color(colours.haze), day)
+      .lerp(haze, day)
       .lerp(SKY_DUSK, dusk * 0.5)
       .multiplyScalar(dim),
     zenith: ZENITH_NIGHT.clone()
-      .lerp(new Color(colours.zenith), day)
+      .lerp(new Color(colours.zenith).lerp(haze, 0.6 * milk), day)
       .lerp(ZENITH_DUSK, dusk * 0.4)
       .multiplyScalar(dim),
-    sunTint: new Color(colours.sunTint).multiplyScalar(dim * sunUp),
+    skyCurve: 0.35 + 1.05 * milk,
+    sunColor: sun.color,
+    sunIntensity: SUN_PEAK_INTENSITY * sun.strength * smoothstep(-1, 2, elDeg) * (1 - 0.6 * cloud),
+    // Scattered sunlight is as warm as the sunlight itself, fading at night.
+    sunTint: sun.color.clone().multiplyScalar(dim * sunUp * (0.35 + 0.65 * sun.strength)),
     glow: GLOW_WEIGHT * sunUp * (1 - 0.6 * cloud),
+    mie: MIE_PER_TURBIDITY * Math.min(turbidity - 1, 10) * sunUp * (1 - 0.7 * cloud),
     sunDir: [d.x, d.y, d.z],
+    sunVisible: elDeg > -1 && cloud < 0.85 && env.weather.visibilityM > 3000,
     contactFloor: variant === 'eo' ? CONTACT_FLOOR : 0,
     edge: variant === 'tactical' && edgeFade ? [half * edgeFade[0], half * edgeFade[1]] : [0, 0],
   };

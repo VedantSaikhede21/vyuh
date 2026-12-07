@@ -11,6 +11,7 @@ import {
   startPixelRatio,
 } from '@/lib/sim/pixel-ratio';
 import type { SimRuntime } from '@/lib/sim/runtime';
+import { rendererToneMapping } from '@/lib/sim/tone-mapping';
 import { useUiStore } from '@/lib/sim/ui-store';
 import { SimRuntimeContext } from './sim-context';
 import { TacticalScene } from './tactical-view';
@@ -65,7 +66,11 @@ export function SimCanvas({
     <Canvas
       eventSource={container as RefObject<HTMLElement>}
       dpr={dpr}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{
+        antialias: true,
+        powerPreference: 'high-performance',
+        toneMapping: rendererToneMapping(),
+      }}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 5 }}
     >
       {adaptive && <AdaptivePixelRatio />}

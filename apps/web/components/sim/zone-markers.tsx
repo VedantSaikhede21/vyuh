@@ -17,6 +17,7 @@ import {
 import { ZONES } from '@/lib/theme/scene-colours';
 import { useSimRuntime } from './sim-context';
 import { zoneLabelNdc } from './zone-labels';
+import { overlayToneMapped } from '@/lib/sim/atmosphere-switch';
 
 /** Ground-following lines are split every this many metres. */
 const STEP_M = 25;
@@ -63,9 +64,15 @@ function NoKineticZone({ zone, member }: { zone: AreaZone; member: boolean }) {
   }, [zone]);
   return (
     <group>
-      <Line points={outline} color={ZONES.outline} lineWidth={2} />
+      <Line points={outline} color={ZONES.outline} lineWidth={2} toneMapped={overlayToneMapped()} />
       {hatch.length > 0 && (
-        <Line points={hatch} segments color={ZONES.hatchTerrain} lineWidth={1} />
+        <Line
+          points={hatch}
+          segments
+          color={ZONES.hatchTerrain}
+          lineWidth={1}
+          toneMapped={overlayToneMapped()}
+        />
       )}
       {member && <LabelAnchor id={zone.id} at={label} />}
     </group>
@@ -102,7 +109,15 @@ function BorderLine({ zone }: { zone: Extract<Zone, { kind: 'BORDER_LINE' }> }) 
   );
   return (
     <group>
-      <Line points={line} color={ZONES.border} lineWidth={1.5} dashed dashSize={60} gapSize={40} />
+      <Line
+        points={line}
+        color={ZONES.border}
+        lineWidth={1.5}
+        dashed
+        dashSize={60}
+        gapSize={40}
+        toneMapped={overlayToneMapped()}
+      />
       <LabelAnchor id={zone.id} at={label} />
     </group>
   );

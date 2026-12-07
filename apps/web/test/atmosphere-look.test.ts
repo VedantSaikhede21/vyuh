@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { SimEnvironment } from '@vyuh/sim-core';
+import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  airMass,
   atmosphereLook,
   betaFor,
   CONTACT_FLOOR,
@@ -13,6 +15,7 @@ import {
   rayleighOpticalDepth,
   regionFor,
   TACTICAL_MIN_VIS_M,
+  sunLight,
   transmittance,
   turbidityFor,
   type AtmosphereSite,
@@ -177,14 +180,14 @@ describe('layerFor', () => {
 describe('atmosphereLook per view', () => {
   it('draws the true visibility in the EO view, a readable floor on the map', () => {
     const eo = atmosphereLook(env(6000), 'eo', PUNJAB);
-    const tac = atmosphereLook(env(6000), 'tactical', PUNJAB, [0.55, 0.97]);
+    const tac = atmosphereLook(env(6000), 'tactical', PUNJAB, { edgeFade: [0.55, 0.97] });
     expect(eo.beta).toBeCloseTo(KOSCHMIEDER / 6000);
     expect(tac.beta).toBeCloseTo(KOSCHMIEDER / TACTICAL_MIN_VIS_M);
     expect(atmosphereLook(env(20_000), 'tactical', PUNJAB).beta).toBeCloseTo(KOSCHMIEDER / 50_000);
   });
   it('gives the contact floor to the EO view only, the edge fade to the map only', () => {
-    const eo = atmosphereLook(env(6000), 'eo', PUNJAB, [0.55, 0.97]);
-    const tac = atmosphereLook(env(6000), 'tactical', PUNJAB, [0.55, 0.97]);
+    const eo = atmosphereLook(env(6000), 'eo', PUNJAB, { edgeFade: [0.55, 0.97] });
+    const tac = atmosphereLook(env(6000), 'tactical', PUNJAB, { edgeFade: [0.55, 0.97] });
     expect(eo.contactFloor).toBe(CONTACT_FLOOR);
     expect(tac.contactFloor).toBe(0);
     expect(eo.edge).toEqual([0, 0]);
@@ -196,5 +199,37 @@ describe('atmosphereLook per view', () => {
     expect(eo.topY).toBe(-5 + 150);
     expect(tac.horizon.r).toBeLessThan(eo.horizon.r);
     expect(atmosphereLook(env(20_000, '2026-01-10', -30), 'eo', PUNJAB).glow).toBe(0);
+  });
+});
+
+describe('sunlight through the air (step 3)', () => {
+  it('uses the Kasten–Young air mass (≈ 1 overhead, ≈ 38 at the horizon)', () => {
+    expect(airMass(90)).toBeCloseTo(1, 2);
+    expect(airMass(30)).toBeCloseTo(2, 1);
+    expect(airMass(0)).toBeGreaterThan(35);
+    expect(airMass(0)).toBeLessThan(40);
+  });
+  it('reddens the sun near the horizon (twilight colour from the same physics)', () => {
+    const white = new Color(1, 1, 1);
+    const high = sunLight(45, 3, 232, white).color;
+    const low = sunLight(3, 3, 232, white).color;
+    expect(low.b / low.r).toBeLessThan(high.b / high.r);
+    expect(low.b / low.r).toBeLessThan(0.3);
+  });
+  it('dims the sun in haze and keeps it bright and white high in the mountains', () => {
+    const white = new Color(1, 1, 1);
+    const plains = sunLight(40, 11.6, 232, white);
+    const clean = sunLight(40, 2, 232, white);
+    const jk = sunLight(40, 1.7, 2431, white);
+    expect(plains.strength).toBeLessThan(clean.strength * 0.7);
+    expect(jk.strength).toBeGreaterThanOrEqual(clean.strength);
+    expect(jk.color.b).toBeGreaterThan(plains.color.b);
+  });
+  it('makes the sky milkier and its horizon band broader with turbidity', () => {
+    const clear = atmosphereLook(env(40_000), 'eo', PUNJAB);
+    const hazy = atmosphereLook(env(6000), 'eo', PUNJAB);
+    expect(hazy.turbidity).toBeGreaterThan(clear.turbidity);
+    expect(hazy.skyCurve).toBeGreaterThan(clear.skyCurve);
+    expect(hazy.mie).toBeGreaterThan(clear.mie);
   });
 });

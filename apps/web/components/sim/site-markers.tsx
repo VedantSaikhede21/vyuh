@@ -5,6 +5,7 @@ import { toThree } from '@vyuh/sim-core';
 import { useMemo } from 'react';
 import { useSimRuntime } from './sim-context';
 import { SITES } from '@/lib/theme/scene-colours';
+import { overlayToneMapped } from '@/lib/sim/atmosphere-switch';
 
 /** A ring that follows the terrain, `liftM` above ground. */
 function GroundRing({
@@ -41,6 +42,7 @@ function GroundRing({
       dashed={dashed}
       dashSize={40}
       gapSize={25}
+      toneMapped={overlayToneMapped()}
     />
   );
 }

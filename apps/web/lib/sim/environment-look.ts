@@ -65,6 +65,8 @@ export interface EnvironmentLook {
   fogNear: number;
   fogFar: number;
   showStars: boolean;
+  /** The tactical map's fixed overhead display light stands in for a weak real sun. */
+  mapLight: boolean;
 }
 
 /** Pure mapping from the sim environment to render parameters (unit-testable). */
@@ -116,5 +118,6 @@ export function environmentLook(env: SimEnvironment, variant: EnvironmentVariant
     fogNear: variant === 'eo' ? vis * 0.05 : Math.max(vis, 4000) * 0.6,
     fogFar: variant === 'eo' ? Math.max(vis, 50) : Math.max(vis * 2.5, 9000),
     showStars: elDeg <= -6,
+    mapLight,
   };
 }

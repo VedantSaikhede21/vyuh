@@ -31,3 +31,36 @@ export function atmosEnabled(): boolean {
   }
   return enabled;
 }
+
+/** Tone curves the step-3 comparison renders (atmosphere plan step 3). */
+export type ToneChoice = 'AGX' | 'NEUTRAL' | 'NONE';
+/** Until the user picks from the step-3 stills. */
+export const DEFAULT_TONE: ToneChoice = 'NEUTRAL';
+
+/** Dev comparison parameter `?tm=agx|neutral|none`; otherwise the default. */
+export function toneChoice(): ToneChoice {
+  try {
+    const tm = new URLSearchParams(window.location.search).get('tm')?.toUpperCase();
+    return tm === 'AGX' || tm === 'NEUTRAL' || tm === 'NONE' ? tm : DEFAULT_TONE;
+  } catch {
+    return DEFAULT_TONE;
+  }
+}
+
+/** Dev comparison parameter `?skydim=` (decision 167's tactical sky dim), or undefined. */
+export function devSkyDim(): number | undefined {
+  try {
+    const v = Number(new URLSearchParams(window.location.search).get('skydim'));
+    return Number.isFinite(v) && v > 0 ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Track symbols, zones and site rings keep their exact token colours under the
+ * new tone curve (step 3); the old look leaves them tone-mapped as it always did.
+ */
+export function overlayToneMapped(): boolean {
+  return !atmosEnabled();
+}

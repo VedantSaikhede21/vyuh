@@ -16,6 +16,8 @@ import { chromium } from '@playwright/test';
 import { GPU_ARGS, rendererString } from './gpu.ts';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+/** Extra query appended to every shot, e.g. REF_EXTRA="tm=agx" or "atmos=0" (step comparisons). */
+const EXTRA = process.env.REF_EXTRA ? `&${process.env.REF_EXTRA}` : '';
 const HERE = import.meta.dirname;
 /** Terrain textures fade in over 0.4 s; the shadow bake and trees take a few seconds. */
 const SETTLE_MS = 5000;
@@ -114,7 +116,7 @@ for (const shot of SHOTS) {
     await page.goto(`${BASE}/dev/ui`);
     await page.evaluate((j) => sessionStorage.setItem('vyuh.hero.scenario', j), json);
   }
-  const url = `${BASE}/dev/hero?${shot.query}${shot.live ? '' : '&pause=1'}`;
+  const url = `${BASE}/dev/hero?${shot.query}${shot.live ? '' : '&pause=1'}${EXTRA}`;
   await page.goto(url);
   await page.addStyleTag({ content: HIDE_DEV });
   await page.waitForFunction(() => window.__vyuhHero?.ready === true, null, { timeout: 180_000 });

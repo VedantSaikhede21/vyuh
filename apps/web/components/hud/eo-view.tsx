@@ -18,6 +18,7 @@ import { environmentLook } from '@/lib/sim/environment-look';
 import { swapToIr } from '@/lib/sim/ir-materials';
 import type { SimRuntime } from '@/lib/sim/runtime';
 import { useUiStore } from '@/lib/sim/ui-store';
+import { eoCurve } from '@/lib/sim/tone-mapping';
 import { ChevronRight } from 'lucide-react';
 import { Panel, PanelHeader, StateChip, StatusNotice, Tooltip } from '@/components/hud/primitives';
 import { ACQ_REASON, eoChip, formatBearing, type EoChip } from '@/lib/hud/derive';
@@ -42,6 +43,8 @@ const RT_W0 = 640;
 const RT_MIN_W = 320;
 /** Day-camera exposure into the filmic curve: keeps the ground mid-grey and the sky below white. */
 const EO_DAY_EXPOSURE = 0.6;
+/** Tone curve of the picture (atmosphere step 3); AgX / Neutral / none take exposure 1. */
+const EO_CURVE = eoCurve();
 /**
  * The camera picture updates at a video rate of 30 fps (Phase 3b Step 2b);
  * between updates the display quad shows the last picture. Display only: the
@@ -64,6 +67,8 @@ void main() {
 }`;
 
 const FRAGMENT = /* glsl */ `
+#include <common>
+#include <tonemapping_pars_fragment>
 uniform sampler2D tDiffuse;
 uniform float uMode;   // 0 = day, 1 = IR
 uniform float uTime;
@@ -71,17 +76,26 @@ uniform float uNoise;
 uniform float uExposure;
 uniform vec2 uTexel;
 varying vec2 vUv;
-float rand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
+float eoRand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
-  float n = rand(floor(vUv / uTexel) + fract(uTime * 7.31)) - 0.5;
+  float n = eoRand(floor(vUv / uTexel) + fract(uTime * 7.31)) - 0.5;
   if (uMode < 0.5) {
     // The render target holds unclipped HDR (tone mapping only runs on screen
     // output), so the day sky blew out to white. A filmic curve (ACES fit,
     // Narkowicz 2015) with the camera's exposure rolls it off instead
     // (approved 3.0 exposure fix).
     vec3 x = c * uExposure;
-    vec3 d = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    // Atmosphere step 3: the same tone curve as the screen views (decision 184).
+    #if defined(EO_AGX)
+      vec3 d = AgXToneMapping(x);
+    #elif defined(EO_NEUTRAL)
+      vec3 d = NeutralToneMapping(x);
+    #elif defined(EO_NONE)
+      vec3 d = clamp(x, 0.0, 1.0);
+    #else
+      vec3 d = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    #endif
     gl_FragColor = vec4(d + n * uNoise, 1.0);
   } else {
     vec3 b = c * 4.0
@@ -224,12 +238,16 @@ export function EoScene() {
         fragmentShader: FRAGMENT,
         depthTest: false,
         depthWrite: false,
+        // The curve is applied above; three must not add its own (it would also
+        // redefine the tone-mapping functions included at the top).
+        toneMapped: false,
+        defines: EO_CURVE === 'ACES_FIT' ? {} : { [`EO_${EO_CURVE}`]: '' },
         uniforms: {
           tDiffuse: { value: target.texture },
           uMode: { value: 0 },
           uTime: { value: 0 },
           uNoise: { value: 0.03 },
-          uExposure: { value: EO_DAY_EXPOSURE },
+          uExposure: { value: EO_CURVE === 'ACES_FIT' ? EO_DAY_EXPOSURE : 1 },
           uTexel: { value: [1 / RT_W0, 1 / Math.round(RT_W0 / ASPECT)] },
         },
       }),

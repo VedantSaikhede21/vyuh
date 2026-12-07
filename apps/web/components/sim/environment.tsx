@@ -6,7 +6,7 @@ import type { SimEnvironment } from '@vyuh/sim-core';
 import { useLayoutEffect, useMemo } from 'react';
 import { bindAtmosphere } from '@/lib/sim/atmosphere-fog';
 import { atmosphereLook, type AtmosphereSite } from '@/lib/sim/atmosphere-look';
-import { atmosEnabled } from '@/lib/sim/atmosphere-switch';
+import { atmosEnabled, devSkyDim } from '@/lib/sim/atmosphere-switch';
 import { environmentLook, type EnvironmentVariant } from '@/lib/sim/environment-look';
 import { IR, SKY } from '@/lib/theme/scene-colours';
 import { SkyDome } from './sky-dome';
@@ -45,9 +45,16 @@ export function Environment({
 }) {
   const look = useMemo(() => environmentLook(env, variant), [env, variant]);
   const atmos = useMemo(
-    () => (site && atmosEnabled() ? atmosphereLook(env, variant, site, EDGE_FADE) : null),
+    () =>
+      site && atmosEnabled()
+        ? atmosphereLook(env, variant, site, { edgeFade: EDGE_FADE, tacticalDim: devSkyDim() })
+        : null,
     [env, variant, site],
   );
+  // Sunlight through the air (step 3), unless the map's display light stands in.
+  const physicalSun = atmos !== null && !look.mapLight;
+  const sunColor = physicalSun ? atmos.sunColor : look.sunColor;
+  const sunIntensity = physicalSun ? atmos.sunIntensity : look.sunIntensity;
   const scene = useThree((s) => s.scene);
   useLayoutEffect(() => {
     if (!atmos || ir) return;
@@ -72,8 +79,8 @@ export function Environment({
       />
       <directionalLight
         position={[x * SUN_DISTANCE, y * SUN_DISTANCE, z * SUN_DISTANCE]}
-        color={look.sunColor}
-        intensity={look.sunIntensity}
+        color={sunColor}
+        intensity={sunIntensity}
       />
     </>
   );
