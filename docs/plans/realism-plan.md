@@ -187,7 +187,21 @@ R5, which create the things worth shadowing), light shafts on Ultra, and the nig
 
 The satellite photo is right from far away and blurred up close. Keep it for colour; add detail under it.
 
-**Do**
+**R3a — display exposure and ground detail: done 2026-12-07** (decisions 194, 195).
+Measuring first changed the step: the picture had no exposure at all, so a mid-grey
+sunlit field rendered at linear 0.03 and no ground work could be seen. A fixed,
+calibrated light gain of 4.6 fixed that (the user's choice), and the detail itself is
+generated at metre scale by `scripts/terrain/gen_ground.py` rather than downloaded as
+photo materials, because at 0.1–2 m per pixel a soil photograph is invisible grain.
+Classes come from the land cover plus the slope; untiled with IQ's two-sample method;
+steep ground gets the facing vertical plane. Stills: `apps/web/e2e/reference/r3/`
+(with `cmp-*` against `r2-clouds/`) and the close-ups in `r3-ground/`.
+
+**R3b — still to do:** Punjab field season tint by month; a physically based terrain
+material (deferred to R6, where wet ground is what actually needs it, so that the
+change lands with the thing that justifies it).
+
+**Do** (original, before the measurement above)
 - **Land-cover map.** `cover.png` already exists. Check its classes against ESA WorldCover (10 m, free, CC BY 4.0: tree cover, shrubland, grassland, cropland, built-up, bare, snow and ice, water, wetland). If ours is coarser, rebuild from WorldCover in `scripts/terrain/build_display.py`.
 - **Detail materials** per class, from Poly Haven and ambientCG (both CC0): colour, normal, roughness at 2K, KTX2. Starting set:
 

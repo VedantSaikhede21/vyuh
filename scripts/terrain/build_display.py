@@ -6,15 +6,14 @@ recorded sessions stay valid. Adds to <out>/<NAME>/:
   cover.png    land cover, north up: R water, G vegetation density, B bare ground, A snow
   ao.png       north up: R sky-view (ambient occlusion), G curvature (0.5 = flat)
   vegetation.bin  conifers placed from the land cover (--trees), see write_vegetation_bin
-and writes <out>/_detail/detail.png, a tiling grey noise texture made here (no
-third-party asset), and records the imagery and its credit in meta.json.
+and records the imagery and its credit in meta.json. The tiling ground-detail
+texture that used to be made here is now gen_ground.py's ground.png (decision 195).
 
 Imagery is read over HTTPS from the public Earth Search STAC catalogue; only the
 window on the preset is fetched. Nothing is fetched by the app at runtime.
 
   uv run python build_display.py --name JK_MOUNTAIN --season 08-10
   uv run python build_display.py --name JK_MOUNTAIN --no-imagery      # AO only
-  uv run python build_display.py --detail-only
 """
 
 from __future__ import annotations
@@ -57,7 +56,6 @@ NDSI_SNOW = 0.4
 AO_DIRECTIONS = 16
 AO_STEPS = 24
 AO_RANGE_M = 1500.0
-DETAIL_PX = 512
 # Tree placement (terrain plan §9.1). Conifer belt of the western Himalaya.
 TREE_SPACING_M = 12.0
 TREE_MAX_SLOPE = 0.78  # ~38°
@@ -245,23 +243,6 @@ def ao_channels(h_south_first: np.ndarray, step_m: float) -> np.ndarray:
     curv01 = np.clip(0.5 + 0.5 * curv / scale, 0.0, 1.0)
     out = np.stack([sv, curv01], axis=-1)[::-1]
     return (np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype("uint8")
-
-
-def detail_noise(px: int = DETAIL_PX, seed: int = 1) -> np.ndarray:
-    """Seamless grey noise (H, W, 3): fine mottling, medium patches, stretched streaks."""
-    rng = np.random.default_rng(seed)
-
-    def band(lo: int, hi: int, aspect: float = 1.0) -> np.ndarray:
-        fy = np.fft.fftfreq(px)[:, None] * px
-        fx = np.fft.rfftfreq(px)[None, :] * px
-        f = np.hypot(fx, fy * aspect)
-        gain = np.where((f >= lo) & (f <= hi), 1.0 / np.maximum(f, 1.0) ** 0.9, 0.0)
-        phase = rng.uniform(0.0, 2.0 * np.pi, gain.shape)
-        tile = np.fft.irfft2(gain * np.exp(1j * phase), s=(px, px))
-        return 0.5 + 0.5 * np.clip(tile / (3.0 * tile.std()), -1.0, 1.0)
-
-    out = np.stack([band(24, 200), band(6, 64), band(10, 120, 5.0)], axis=-1)
-    return (out * 255.0 + 0.5).astype("uint8")
 
 
 def place_vegetation(
@@ -476,19 +457,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     p.add_argument("--no-imagery", action="store_true", help="relief files only")
     p.add_argument("--trees", action="store_true", help="place vegetation.bin from cover.png")
     p.add_argument("--seed", type=int, default=1, help="tree placement seed")
-    p.add_argument("--detail-only", action="store_true", help="only _detail/detail.png")
     return p.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     os.environ.update(GDAL_ENV)
-    detail_dir = args.out / "_detail"
-    detail_dir.mkdir(parents=True, exist_ok=True)
-    if args.detail_only or not (detail_dir / "detail.png").exists():
-        write_png(detail_dir / "detail.png", detail_noise())
-    if args.detail_only:
-        return 0
     if not args.name:
         raise SystemExit("--name is required")
 

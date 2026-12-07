@@ -15,6 +15,21 @@ import { EDGE_FADE_END, EDGE_FADE_START } from './terrain-mesh';
 
 const SUN_DISTANCE = 20_000;
 
+/**
+ * Display exposure (realism plan R3, user 2026-12-07: a fixed one).
+ *
+ * three's lights carry irradiance, and a Lambertian surface turns irradiance
+ * into radiance by albedo / pi. The sky and air colours, meanwhile, are radiance
+ * already. The two were never put on the same scale, so a mid-grey field in full
+ * midday sun rendered at a fifth of the brightness it should, which is why
+ * ground detail could not be seen at all. This gain puts a sunlit surface where
+ * a camera exposed for the scene would put it; it is measured, not guessed --
+ * see the calibration note in docs/decisions.md. Applied to the lights rather
+ * than to `toneMappingExposure` so the sky, which the user has already approved,
+ * is left exactly as it is.
+ */
+const EXPOSURE = 4.6;
+
 const IR_SKY = SKY.ir;
 /** Heat does not fade with the sun: the thermal pass never lights surfaces below this. */
 const IR_MIN_AMBIENT = 0.9;
@@ -59,7 +74,14 @@ export function Environment({
   // Sunlight through the air (step 3), unless the map's display light stands in.
   const physicalSun = atmos !== null && !look.mapLight;
   const sunColor = physicalSun ? atmos.sunColor : look.sunColor;
-  const sunIntensity = physicalSun ? atmos.sunIntensity : look.sunIntensity;
+  // The exposure applies to real sunlight only. The tactical map's stand-in
+  // light (decision 167) and the thermal pass are display conventions already at
+  // their own levels, and the thermal one must not move: it is read as heat.
+  const exposed = physicalSun && !ir;
+  const sunIntensity = physicalSun
+    ? atmos.sunIntensity * (exposed ? EXPOSURE : 1)
+    : look.sunIntensity;
+  const hemiIntensity = look.hemiIntensity * (exposed ? EXPOSURE : 1);
   const scene = useThree((s) => s.scene);
   useLayoutEffect(() => {
     if (!atmos || ir) return;
@@ -81,7 +103,7 @@ export function Environment({
         args={
           ir
             ? [IR.ambient, IR.ambient, Math.max(look.hemiIntensity, IR_MIN_AMBIENT)]
-            : [look.hemiSky, look.hemiGround, look.hemiIntensity]
+            : [look.hemiSky, look.hemiGround, hemiIntensity]
         }
       />
       <directionalLight

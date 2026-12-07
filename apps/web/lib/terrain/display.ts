@@ -21,13 +21,14 @@ import { normalBytes } from './normals';
 
 export interface TerrainTextures {
   normal: DataTexture;
-  detail: Texture | null;
+  /** Tiling ground structure: R cropland, G grass, B rock, A fine grain. */
+  ground: Texture | null;
   albedo: Texture | null;
   cover: Texture | null;
   ao: Texture | null;
 }
 
-const DETAIL_URL = '/terrain/_detail/detail.png';
+const GROUND_URL = '/terrain/_detail/ground.png';
 const loader = new TextureLoader();
 const cache = new WeakMap<Heightmap, Promise<TerrainTextures>>();
 
@@ -73,18 +74,20 @@ export function terrainTextures(
   const cached = cache.get(map);
   if (cached) return cached;
   const job = Promise.all([
-    load(DETAIL_URL),
+    load(GROUND_URL),
     meta ? presetTexture(meta, meta.files.albedo) : Promise.resolve(null),
     meta ? presetTexture(meta, meta.files.cover) : Promise.resolve(null),
     meta ? presetTexture(meta, meta.files.ao) : Promise.resolve(null),
-  ]).then(([detail, albedo, cover, ao]) => {
-    if (detail) {
-      detail.wrapS = RepeatWrapping;
-      detail.wrapT = RepeatWrapping;
-      detail.anisotropy = 4;
+  ]).then(([ground, albedo, cover, ao]) => {
+    if (ground) {
+      ground.wrapS = RepeatWrapping;
+      ground.wrapT = RepeatWrapping;
+      // Grazing ground is the whole point of this texture, so it gets the most
+      // anisotropy the sampler allows rather than the macro maps' 4.
+      ground.anisotropy = 16;
     }
     if (albedo) albedo.colorSpace = SRGBColorSpace;
-    return { normal: makeNormal(map), detail, albedo, cover, ao };
+    return { normal: makeNormal(map), ground, albedo, cover, ao };
   });
   cache.set(map, job);
   return job;

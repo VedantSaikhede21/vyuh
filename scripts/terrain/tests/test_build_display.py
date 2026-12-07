@@ -3,7 +3,6 @@ import numpy as np
 from build_display import (
     cover_mask,
     curvature,
-    detail_noise,
     imagery_credit,
     median_composite,
     month_windows,
@@ -89,14 +88,6 @@ def test_curvature_sign():
     bowl = x**2 + y**2
     assert curvature(bowl, 1.0)[8, 8] > 0
     assert curvature(-bowl, 1.0)[8, 8] < 0
-
-
-def test_detail_noise_is_reproducible_and_tiles():
-    a = detail_noise(64, seed=3)
-    assert np.array_equal(a, detail_noise(64, seed=3))
-    seam = np.abs(a[0].astype(int) - a[-1].astype(int)).mean()
-    inner = np.abs(a[20].astype(int) - a[21].astype(int)).mean()
-    assert seam < inner * 2.5
 
 
 def test_credit_wording():
