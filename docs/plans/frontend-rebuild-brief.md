@@ -1,6 +1,6 @@
 # Front-end rebuild: brief and how to resume
 
-Agreed with the user on 2026-11-13. **A new chat starts here.** Nothing visual is decided yet.
+Agreed with the user on 2026-11-13. **A new chat starts here, then reads `frontend-rebuild-plan.md` (the visual plan, 2026-11-15) and `frontend-rebuild-status.md`.**
 
 ## What the user asked for
 
@@ -22,10 +22,12 @@ Agreed with the user on 2026-11-13. **A new chat starts here.** Nothing visual i
 
 4. **Deploy in parallel.** The app is still not hosted, and judges may only get a link. The user follows `docs/DEPLOY.md` and sends the two URLs; this does not wait for the redesign.
 
-## Ask the user first (still unanswered)
+## Answers from the user (2026-11-13)
 
-1. **What they disliked about the 6R version.** Screenshots or a screen recording with comments. Without this the rebuild may repeat the problem.
-2. **The next SIH date** (internal round, submission, finale). It decides whether every screen is restyled or only the judge path (SPEC §20).
+1. **What they disliked about 6R:** too empty and plain (does not show how much the app does), looks generic (a dashboard template, not a military system), and the player layout. No screenshots yet; ask for a recording if a direction misses.
+2. **Next SIH round:** more than 6 weeks away, so every screen is restyled, in order.
+3. **Figma:** every screen is mocked in the VYUH Figma file (https://www.figma.com/design/tppsWX3LMpNGiyrm7fn8J7, created 2026-11-13) and approved before it is coded. The user's Figma is on the free plan (about 20 read calls a month; creating and uploading is fine), so also send screenshots and don't spend reads.
+4. **Inventory:** `docs/plans/frontend-rebuild-functions.md` lists every function the rebuild must keep, with test ids. Tick each one off as its screen is rebuilt. HUD panels read the shared store, so a new player layout can place the radar, EO/IR and the rest anywhere.
 
 ## Then, in order
 

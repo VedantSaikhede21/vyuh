@@ -42,7 +42,7 @@
       "rainMmph": 0,
       "windMps": 0.2,
       "windDirDeg": 9,
-      "visibilityM": 6000,
+      "visibilityM": 20000,
       "cloudPct": 25
     }
   },

@@ -384,10 +384,11 @@ describe('S15 Birds or Drone? (PUNJAB_PLAINS, day)', () => {
     expect(groupsBefore.size).toBe(2);
   });
 
-  it('flies in 10 km Punjab haze, and the camera identifies the quad only inside 1.09 km', () => {
-    // Eo-haze plan, decision A: S04, S07 and S15 went from 20 to 10 km; §2.5 gives
-    // the small quad's sky-backed IDENTIFY range at 10 km as 1.08 km.
-    expect(s.environment.weather.visibilityM).toBe(10_000);
+  it('flies on a clear 20 km day, and the camera identifies the quad only inside 1.25 km', () => {
+    // Decision 192 put the three showcase scenarios back on a clear day; decision 185
+    // gives the small quad's sky-backed IDENTIFY range at 20 km on SIM_VERSION 8 as
+    // 1.19 km (1.08 km at the 10 km of decision 189).
+    expect(s.environment.weather.visibilityM).toBe(20_000);
     const quad = s.contacts.find((c) => c.isThreat)!;
     const ids = lockOn(s, quad.id, 'DAY')
       .getEvents()
@@ -397,6 +398,6 @@ describe('S15 Birds or Drone? (PUNJAB_PLAINS, day)', () => {
       )
       .map((e) => (e.payload as { rangeM: number }).rangeM);
     expect(ids.length).toBeGreaterThan(0);
-    for (const r of ids) expect(r).toBeLessThanOrEqual(1090);
+    for (const r of ids) expect(r).toBeLessThanOrEqual(1250);
   }, 60_000);
 });

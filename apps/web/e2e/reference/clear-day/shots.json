@@ -1,0 +1,33 @@
+{
+  "step": "clear-day",
+  "takenAt": "2026-12-07T04:33:48.346Z",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "commit": "74fd775",
+  "uncommittedWebFiles": [
+    "M lib/theme/scene-colours.ts",
+    " M ../../packages/sim-core/test/library-scenarios.test.ts",
+    "?? e2e/reference/haze-cool/"
+  ],
+  "shots": [
+    {
+      "file": "01-s15-tactical.jpg",
+      "url": "/dev/hero?s=S15&t=70&defend=0&pause=1&tm=neutral",
+      "simTMs": 70050
+    },
+    {
+      "file": "03-s15-eo-village.jpg",
+      "url": "/dev/hero?s=S15&t=70&defend=0&aim=165,-0.4&fov=6&main=camera&pause=1&tm=neutral",
+      "simTMs": 70050
+    },
+    {
+      "file": "05-s05-eo-slope.jpg",
+      "url": "/dev/hero?s=S05&t=70&aim=95,5&fov=30&main=camera&pause=1&tm=neutral",
+      "simTMs": 70050
+    },
+    {
+      "file": "08-s06-dusk.jpg",
+      "url": "/dev/hero?s=S06&t=70&hour=17:20&pause=1&tm=neutral",
+      "simTMs": 70050
+    }
+  ]
+}
