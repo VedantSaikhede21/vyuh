@@ -31,15 +31,11 @@ Sizes in KB (1 KB = 1,024 bytes). Original = the raw download's geometry and tex
 
 Pre-approved in `docs/plans/realism-plan.md` §7; each licence is checked at install and listed here.
 
-| Package                       | Version | Licence (checked) | Used by                                    |
-| ----------------------------- | ------- | ----------------- | ------------------------------------------ |
-| `@takram/three-atmosphere`    | 0.19.1  | MIT               | R1 test only (`/dev/takram`)               |
-| `@takram/three-clouds`        | 0.7.6   | MIT               | R1 test only                               |
-| `@takram/three-geospatial`    | 0.9.1   | MIT               | R1 test only                               |
-| `postprocessing`              | 6.39.6  | Zlib              | R1 test only                               |
-| `@react-three/postprocessing` | 3.2.2   | MIT               | R1 test only (peer of the Takram packages) |
+| Package | Version | Licence (checked) | Used by |
+| ------- | ------- | ----------------- | ------- |
+| _none yet_ | | | |
 
-All five are removed again if R1 ends in path C (`docs/plans/realism-r1-report.md`). The Takram cloud textures (3.8 MB) and Khronos's blue-noise `stbn.bin` are copied into the git-ignored `apps/web/public/dev-takram/`; the copy commands are in that report.
+The five packages of the R1 Takram test (`@takram/three-atmosphere` 0.19.1, `@takram/three-clouds` 0.7.6, `@takram/three-geospatial` 0.9.1, all MIT; `postprocessing` 6.39.6, Zlib; `@react-three/postprocessing` 3.2.2, MIT) were **removed again on 2026-12-07** when the user confirmed path C (decision 191): our own sky and haze stay, and clouds are built in-house. Their licences are recorded here in case a later step brings one back. The git-ignored `apps/web/public/dev-takram/` textures were deleted with them; the copy commands are in `docs/plans/realism-r1-report.md`.
 
 ## Where big files live (proposal, R0 — nothing moved yet)
 
