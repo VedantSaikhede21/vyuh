@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Weather } from '@vyuh/shared';
 import type { SimEnvironment } from '@vyuh/sim-core';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -231,5 +232,91 @@ describe('sunlight through the air (step 3)', () => {
     expect(hazy.turbidity).toBeGreaterThan(clear.turbidity);
     expect(hazy.skyCurve).toBeGreaterThan(clear.skyCurve);
     expect(hazy.mie).toBeGreaterThan(clear.mie);
+  });
+});
+
+describe('cloud layer (realism R2)', () => {
+  const site = { terrainPreset: 'PUNJAB_PLAINS', floorY: 200, floorAltM: 215, sizeM: 20000 };
+  const base = (over: Partial<Weather> = {}): SimEnvironment => ({
+    date: '2026-10-07',
+    time: '14:30',
+    sun: { azDeg: 210, elDeg: 48 },
+    isNight: false,
+    weather: {
+      rainMmph: 0,
+      windMps: 4,
+      windDirDeg: 270,
+      visibilityM: 20000,
+      cloudPct: 18,
+      ...over,
+    },
+  });
+
+  it('gives rain a covered sky and a clear day an open one', () => {
+    const clear = atmosphereLook(base(), 'eo', site).clouds;
+    const rain = atmosphereLook(
+      base({ rainMmph: 4, visibilityM: 5000, cloudPct: 95 }),
+      'eo',
+      site,
+    ).clouds;
+    expect(clear.cover).toBeLessThan(0.25);
+    expect(rain.cover).toBeGreaterThan(0.85);
+    // A thick rain layer sits lower than fair-weather cumulus.
+    expect(rain.baseY).toBeLessThan(clear.baseY);
+  });
+
+  it('puts the layer above the map floor, never below it', () => {
+    const { clouds } = atmosphereLook(base(), 'eo', { ...site, floorY: 2431 });
+    expect(clouds.baseY).toBeGreaterThan(2431);
+  });
+
+  it('drifts towards where the wind blows, at more than the surface speed', () => {
+    // A westerly (270°) blows towards the east: +x in three's axes.
+    const west = atmosphereLook(base({ windDirDeg: 270 }), 'eo', site).clouds;
+    expect(west.driftMps[0]).toBeGreaterThan(4);
+    expect(Math.abs(west.driftMps[1])).toBeLessThan(0.1);
+    // A northerly (0°) blows towards the south, which is +z.
+    const north = atmosphereLook(base({ windDirDeg: 0 }), 'eo', site).clouds;
+    expect(north.driftMps[1]).toBeGreaterThan(4);
+  });
+
+  it('gives every scenario its own sky, and the same one twice', () => {
+    const a = atmosphereLook(base(), 'eo', site).clouds.offset;
+    const again = atmosphereLook(base(), 'eo', site).clouds.offset;
+    const other = atmosphereLook({ ...base(), time: '14:31' }, 'eo', site).clouds.offset;
+    expect(a).toEqual(again);
+    expect(a).not.toEqual(other);
+  });
+
+  it('keeps the map readable: fainter shadows than the camera sees', () => {
+    const eo = atmosphereLook(base(), 'eo', site).clouds.shadow;
+    const map = atmosphereLook(base(), 'tactical', site).clouds.shadow;
+    expect(map).toBeLessThan(eo);
+    expect(map).toBeGreaterThan(0);
+  });
+
+  it('casts no shadow at night', () => {
+    const night = atmosphereLook(
+      { ...base(), isNight: true, sun: { azDeg: 10, elDeg: -30 } },
+      'eo',
+      site,
+    ).clouds;
+    expect(night.shadow).toBeCloseTo(0, 5);
+  });
+  it('?clouds=0 leaves the sky clear, so a still can be taken with and without', () => {
+    const off = atmosphereLook(base({ cloudPct: 80 }), 'eo', site, { clouds: false }).clouds;
+    const on = atmosphereLook(base({ cloudPct: 80 }), 'eo', site).clouds;
+    expect(off.cover).toBe(0);
+    expect(on.cover).toBeGreaterThan(0.4);
+  });
+
+  it('fair-weather cloud is smaller than an overcast sheet', () => {
+    const clear = atmosphereLook(base(), 'eo', site).clouds;
+    const rain = atmosphereLook(
+      base({ rainMmph: 4, visibilityM: 5000, cloudPct: 95 }),
+      'eo',
+      site,
+    ).clouds;
+    expect(clear.scaleM).toBeLessThan(rain.scaleM);
   });
 });

@@ -6,8 +6,9 @@ import type { SimEnvironment } from '@vyuh/sim-core';
 import { useLayoutEffect, useMemo } from 'react';
 import { bindAtmosphere } from '@/lib/sim/atmosphere-fog';
 import { atmosphereLook, type AtmosphereSite } from '@/lib/sim/atmosphere-look';
-import { atmosEnabled, devSkyDim } from '@/lib/sim/atmosphere-switch';
+import { atmosEnabled, cloudsEnabled, devSkyDim } from '@/lib/sim/atmosphere-switch';
 import { environmentLook, type EnvironmentVariant } from '@/lib/sim/environment-look';
+import { useHudStore } from '@/lib/sim/store';
 import { IR, SKY } from '@/lib/theme/scene-colours';
 import { SkyDome } from './sky-dome';
 import { EDGE_FADE_END, EDGE_FADE_START } from './terrain-mesh';
@@ -47,7 +48,11 @@ export function Environment({
   const atmos = useMemo(
     () =>
       site && atmosEnabled()
-        ? atmosphereLook(env, variant, site, { edgeFade: EDGE_FADE, tacticalDim: devSkyDim() })
+        ? atmosphereLook(env, variant, site, {
+            edgeFade: EDGE_FADE,
+            tacticalDim: devSkyDim(),
+            clouds: cloudsEnabled(),
+          })
         : null,
     [env, variant, site],
   );
@@ -58,7 +63,9 @@ export function Environment({
   const scene = useThree((s) => s.scene);
   useLayoutEffect(() => {
     if (!atmos || ir) return;
-    return bindAtmosphere(scene, atmos);
+    // Sim time, read without subscribing: the clouds drift with the run, hold when
+    // it is paused, and repeat exactly in a replay.
+    return bindAtmosphere(scene, atmos, () => useHudStore.getState().hud?.tMs ?? 0);
   }, [scene, atmos, ir]);
   const [x, y, z] = look.sunDir;
   const background = ir ? IR_SKY : (atmos?.horizon ?? look.background);

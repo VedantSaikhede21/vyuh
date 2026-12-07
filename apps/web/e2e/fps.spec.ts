@@ -35,6 +35,9 @@ import { login, openBriefing } from './helpers';
 // FPS_ATMOS=0 (atmosphere step 2): measure the old linear fog on the same build
 // (localStorage `vyuh.atmos`, read by lib/sim/atmosphere-switch.ts).
 //
+// FPS_CLOUDS=0 (realism R2): measure the same build without the cloud layer and
+// its ground shadows, which is how the layer's cost is judged.
+//
 // GPU (realism plan R0, SPEC §16 Rendering): main numbers run on the NVIDIA RTX 3050
 // (`--force_high_performance_gpu`; Chrome otherwise draws on the AMD integrated even
 // for 'high-performance' WebGL), with the frame-rate limit and vsync off. GPU=amd
@@ -261,14 +264,18 @@ for (const scale of SCALES) {
             await page.waitForTimeout(COOLDOWN_MS);
             await page.addInitScript(COUNT_DRAWS);
             if (mode === 'adaptive') await page.addInitScript(ADAPTIVE, ADAPTIVE_PIXEL_RATIO_KEY);
-            if (process.env.FPS_ATMOS === '0') {
-              await page.addInitScript(() => {
+            for (const [env, key] of [
+              [process.env.FPS_ATMOS, 'vyuh.atmos'],
+              [process.env.FPS_CLOUDS, 'vyuh.clouds'],
+            ] as const) {
+              if (env !== '0') continue;
+              await page.addInitScript((k) => {
                 try {
-                  window.localStorage.setItem('vyuh.atmos', '0');
+                  window.localStorage.setItem(k, '0');
                 } catch {
                   // Storage blocked: the default look is measured.
                 }
-              });
+              }, key);
             }
             await page.setViewportSize(vp);
             let entities: number | null = null;

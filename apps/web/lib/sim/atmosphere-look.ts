@@ -313,6 +313,84 @@ export function sunLight(
   };
 }
 
+/**
+ * Cloud layer by weather preset (realism plan R2, path C: a flat layer of drifting
+ * noise, not volumetrics). `cover` is the fraction of sky the layer fills, `baseM`
+ * its underside above the map's lowest ground, `scaleM` the size of one noise cell
+ * (so a cell is roughly one cloud), `shadow` how much of the light the thickest part
+ * takes off the ground. Representative values; the plan's table gives the shapes
+ * (fair-weather cumulus on a clear day, thin high cloud in haze, a thick layer in
+ * rain) and `docs/realism-sources.md` records them.
+ */
+export interface CloudRow {
+  readonly cover: number;
+  readonly baseM: number;
+  readonly scaleM: number;
+  readonly shadow: number;
+}
+
+export const CLOUDS: Record<AtmosPreset, CloudRow> = {
+  CLEAR: { cover: 0.16, baseM: 1800, scaleM: 2600, shadow: 0.42 },
+  HAZE: { cover: 0.2, baseM: 3200, scaleM: 4200, shadow: 0.16 },
+  FOG: { cover: 0.3, baseM: 2500, scaleM: 3400, shadow: 0.1 },
+  RAIN: { cover: 0.92, baseM: 900, scaleM: 5200, shadow: 0.55 },
+  DUST: { cover: 0.1, baseM: 2600, scaleM: 3000, shadow: 0.2 },
+};
+
+/** The scenario's own cloud cover moves the preset's coverage, never past [0, 1]. */
+function coverFor(row: CloudRow, cloudPct: number): number {
+  return Math.min(Math.max(0.5 * row.cover + 0.5 * (cloudPct / 100), 0), 1);
+}
+
+/**
+ * A stable offset into the noise field per scenario, so two scenarios never show
+ * the same sky and a replay shows the one it had. Hashed from the local date and
+ * time, which no render reads for anything else.
+ */
+export function cloudOffset(date: string, time: string): [number, number] {
+  let h = 2166136261;
+  for (const ch of `${date}T${time}`) {
+    h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  }
+  return [(h % 9973) * 1.7, ((h >>> 13) % 9973) * 1.7];
+}
+
+/**
+ * Where the layer travels, in metres per second, in three's axes. Wind direction is
+ * meteorological (the bearing it blows *from*), so the cloud moves towards the
+ * opposite bearing; high cloud is pushed harder than the surface wind that is
+ * measured, so the layer runs at 1.6× it (representative).
+ */
+const CLOUD_WHITE = new Color(1, 1, 1);
+/** The blue-grey a cloud's shaded side takes from the sky. */
+const CLOUD_SHADE = new Color(0.22, 0.25, 0.3);
+
+export const CLOUD_WIND_FACTOR = 1.6;
+
+export function cloudDrift(windMps: number, windDirDeg: number): [number, number] {
+  const towards = ((windDirDeg + 180) * Math.PI) / 180;
+  const v = windMps * CLOUD_WIND_FACTOR;
+  const d = toThree({ x: Math.sin(towards) * v, y: 0, z: Math.cos(towards) * v });
+  return [d.x, d.z];
+}
+
+/** The cloud layer of one view. */
+export interface CloudLook {
+  /** Fraction of the sky covered, 0 = none. */
+  readonly cover: number;
+  /** World y of the layer's underside. */
+  readonly baseY: number;
+  readonly scaleM: number;
+  /** Noise offset: the scenario's own, plus drift by sim time. */
+  readonly offset: [number, number];
+  readonly driftMps: [number, number];
+  /** How much light the thickest cloud takes off the ground. */
+  readonly shadow: number;
+  /** Sunlit top and shaded base of the cloud itself (linear). */
+  readonly lit: Color;
+  readonly dark: Color;
+}
+
 export interface AtmosphereLook {
   readonly preset: AtmosPreset;
   readonly region: AtmosRegion;
@@ -339,6 +417,8 @@ export interface AtmosphereLook {
   readonly sunDir: [number, number, number];
   /** Sun disc drawn (above the horizon, not hidden by thick cloud or fog). */
   readonly sunVisible: boolean;
+  /** The drifting cloud layer (realism R2). */
+  readonly clouds: CloudLook;
   readonly contactFloor: number;
   /** Tactical map edge fade, radius start / end in metres; [0, 0] = none. */
   readonly edge: [number, number];
@@ -349,6 +429,8 @@ export interface AtmosphereOptions {
   edgeFade?: readonly [number, number];
   /** Brightness of the tactical sky and air (decision 167 dims it to 0.42). */
   tacticalDim?: number;
+  /** `false` leaves the sky clear and the ground unshaded (`?clouds=0`). */
+  clouds?: boolean;
 }
 
 /** Pure mapping from the sim environment and the site to the air of one view. */
@@ -407,6 +489,23 @@ export function atmosphereLook(
     mie: MIE_PER_TURBIDITY * Math.min(turbidity - 1, 10) * sunUp * (1 - 0.7 * cloud),
     sunDir: [d.x, d.y, d.z],
     sunVisible: elDeg > -1 && cloud < 0.85 && env.weather.visibilityM > 3000,
+    clouds: {
+      cover: opts.clouds === false ? 0 : coverFor(CLOUDS[preset], env.weather.cloudPct),
+      baseY: site.floorY + CLOUDS[preset].baseM,
+      scaleM: CLOUDS[preset].scaleM,
+      offset: cloudOffset(env.date, env.time),
+      driftMps: cloudDrift(env.weather.windMps, env.weather.windDirDeg),
+      // The map keeps its shadows faint: it stays a map (decision 167).
+      shadow: CLOUDS[preset].shadow * day * (variant === 'tactical' ? 0.45 : 1),
+      // Sunlit cloud is close to white: it scatters every wavelength alike, so it
+      // keeps only a trace of the sun's own colour. Its shaded side is lit by the
+      // sky, which is the air colour darkened towards a blue-grey.
+      lit: sun.color
+        .clone()
+        .lerp(CLOUD_WHITE, 0.65)
+        .multiplyScalar(dim * (1.15 + 0.7 * sun.strength) * (0.3 + 0.7 * day)),
+      dark: new Color(colours.haze).lerp(CLOUD_SHADE, 0.6).multiplyScalar(dim * 0.8),
+    },
     contactFloor: variant === 'eo' ? CONTACT_FLOOR : 0,
     edge: variant === 'tactical' && edgeFade ? [half * edgeFade[0], half * edgeFade[1]] : [0, 0],
   };

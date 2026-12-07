@@ -1,8 +1,16 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
-import { BackSide, ShaderMaterial, Vector3, type Color, type Mesh } from 'three';
+import { useCallback, useMemo, useRef } from 'react';
+import {
+  BackSide,
+  ShaderMaterial,
+  Vector3,
+  type Camera,
+  type Color,
+  type Mesh,
+  type Scene,
+  type WebGLRenderer,
+} from 'three';
 import { ATMOS_PARS_GLSL, ATMOS_UNIFORMS } from '@/lib/sim/atmosphere-fog';
 import type { AtmosphereLook } from '@/lib/sim/atmosphere-look';
 import type { EnvironmentLook } from '@/lib/sim/environment-look';
@@ -48,6 +56,33 @@ void main() {
   vec3 sky = atmosAir(dir) + (uZenith - uAtmosAir) * pow(up, uCurve);
   float toSun = dot(dir, uAtmosSunDir);
   sky += uSunDisc * smoothstep(0.99985, 0.99995, toSun);
+  // The cloud layer (realism R2): a flat sheet of the same noise the ground is
+  // shadowed by, met where this ray crosses it, so a shadow on the field lines up
+  // with the cloud that casts it. Towards the horizon the ray runs along the sheet
+  // and the cells compress, so the layer fades into the air instead of banding.
+  if (uCloudCover > 0.001 && dir.y > 0.012) {
+    // three gives each rendering camera its own cameraPosition, so the EO camera
+    // and the map camera each meet the layer from where they really are.
+    float h = uCloudY - cameraPosition.y;
+    float t = h / dir.y;
+    if (h > 1.0 && t < 140000.0) {
+      vec2 at = cameraPosition.xz + dir.xz * t;
+      float c = atmosCloudAt(at);
+      if (c > 0.002) {
+        // Lit everywhere except where the cloud shades itself, which is what gives
+        // a flat field its shape; the rim towards the sun keeps a thin bright edge.
+        float shade = atmosCloudShade(at) * c;
+        vec3 body = mix(uCloudLit, uCloudDark, shade * 0.8);
+        body += uCloudLit * pow(max(toSun, 0.0), 14.0) * (1.0 - shade) * 0.4;
+        // The same air that hazes the terrain lies between us and the cloud, so a
+        // deck near the horizon fades into the sky instead of standing out of it.
+        float mean = atmosMeanDensity(
+          cameraPosition.y - uAtmosTopY, uCloudY - uAtmosTopY, uAtmosFalloff);
+        body = mix(sky, body, exp(-uAtmosBeta * mean * t));
+        sky = mix(sky, body, c * smoothstep(0.0, 0.05, dir.y));
+      }
+    }
+  }
   gl_FragColor = vec4(sky, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -114,9 +149,19 @@ export function SkyDome({
       },
     });
   }, [look, encoded, atmos]);
-  useFrame(({ camera }) => {
-    mesh.current?.position.copy(camera.position);
-  });
+  /**
+   * Centre the dome on the camera that is drawing it. three passes the rendering
+   * camera here, which `useFrame` cannot give: it only knows the default one, and
+   * in the EO view that is the map's camera, kilometres away. The old gradient sky
+   * barely showed the error; the cloud layer, whose rays are met at a height, turned
+   * it into a flat sky.
+   */
+  const follow = useCallback((_r: WebGLRenderer, _s: Scene, camera: Camera) => {
+    const m = mesh.current;
+    if (!m) return;
+    m.position.copy(camera.position);
+    m.updateMatrixWorld(true);
+  }, []);
   return (
     <mesh
       ref={mesh}
@@ -124,6 +169,7 @@ export function SkyDome({
       renderOrder={-1000}
       frustumCulled={false}
       raycast={() => null}
+      onBeforeRender={follow}
     >
       <sphereGeometry args={[1000, 24, 16]} />
     </mesh>

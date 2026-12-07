@@ -145,7 +145,20 @@ Also record: frame time on High and Ultra, download size, any ghosting on moving
 
 ### R2. Sky, sun, clouds, shadows
 
-**Do** (path A assumed)
+**Path C** (decision 191): our own sky, sun and haze are already in (atmosphere step 3,
+decisions 183–184). R2 is therefore only the clouds and what they shade.
+
+**R2a — clouds and cloud shadows: done 2026-12-07** (decision 193). One noise field read
+twice, as sky and as shade; weather drives cover, base and size; drift from the scenario
+wind on the sim clock, so replays and stills repeat exactly. `?clouds=0` turns it off on
+the same build. Stills: `apps/web/e2e/reference/r2-clouds/` (with `cmp-*` against
+`r2-noclouds/`).
+
+**R2b — still to do:** cascaded shadow maps for near trees and buildings (waits for R4 and
+R5, which create the things worth shadowing), light shafts on Ultra, and the night half
+(moon phase and moonlight, village lights with R5).
+
+**Do** (original, written when path A was still open)
 - Sky, sun disc and moon from Takram. Stars at night.
 - Sun and sky light colours from Takram into the scene lights, so the ground at dusk turns warm on its own.
 - Clouds: map scenario weather to cloud settings.

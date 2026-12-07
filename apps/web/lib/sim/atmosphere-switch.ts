@@ -58,6 +58,23 @@ export function devSkyDim(): number | undefined {
 }
 
 /**
+ * Dev comparison parameter `?clouds=0`: no cloud layer and no cloud shadows, so
+ * the layer's cost and its look can both be judged against the same build
+ * (realism plan R2). The FPS spec also sets localStorage `vyuh.clouds` = `0`.
+ */
+export const CLOUDS_STORAGE_KEY = 'vyuh.clouds';
+
+export function cloudsEnabled(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('clouds');
+    if (param !== null) return param !== '0';
+    return window.localStorage.getItem(CLOUDS_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Track symbols, zones and site rings keep their exact token colours under the
  * new tone curve (step 3); the old look leaves them tone-mapped as it always did.
  */
