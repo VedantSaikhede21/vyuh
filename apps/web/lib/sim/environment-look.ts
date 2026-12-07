@@ -26,6 +26,49 @@ const ZENITH_NIGHT = new Color(SKY.zenithNight);
 const ZENITH_DUSK = new Color(SKY.zenithDusk);
 /** The tactical map keeps its sky dim, so it stays a map with bright symbols on it. */
 export const TACTICAL_SKY_DIM = 0.42;
+
+/**
+ * What worked flat farmland looks like each month, as a multiplier on the
+ * satellite colour (realism plan R3, "field season tint").
+ *
+ * The Punjab imagery is a February–March median composite, so those months are
+ * the reference and come out at 1. The rest follow the Indo-Gangetic double
+ * crop: standing wheat green through the winter, ripening gold in April,
+ * harvested and bare through the dry run-up to the monsoon, rice green in
+ * August and September, gold again in October, ploughed stubble in November.
+ * Representative, small, and display only — nothing in the sim reads it, and it
+ * is applied to flat vegetated ground only, so forest and rock never shift.
+ */
+const CROP_TINT: readonly (readonly [number, number, number])[] = [
+  [0.97, 1.02, 0.97], // Jan  young wheat
+  [1.0, 1.0, 1.0], //    Feb  the imagery's own month
+  [1.0, 1.0, 1.0], //    Mar
+  [1.14, 1.04, 0.78], // Apr  ripening
+  [1.18, 1.02, 0.8], //  May  harvested, bare
+  [1.2, 1.04, 0.84], //  Jun  dry before the monsoon
+  [0.95, 1.0, 1.0], //   Jul  rice transplanted, fields under water
+  [0.86, 1.06, 0.88], // Aug  rice green
+  [0.86, 1.05, 0.88], // Sep
+  [1.1, 1.02, 0.82], //  Oct  rice ripening
+  [1.08, 0.98, 0.86], // Nov  stubble and ploughing
+  [0.94, 1.02, 0.95], // Dec  wheat up
+];
+
+/** The month's tint, slid into the next one so a date never steps the colour. */
+export function cropTint(date: string): Color {
+  const [, mm, dd] = date.split('-').map(Number);
+  const month = Math.min(Math.max((mm ?? 1) - 1, 0), 11);
+  // Each row is the colour at mid-month; days before and after cross-fade.
+  const f = ((dd ?? 15) - 15) / 30;
+  const from = CROP_TINT[(month + (f < 0 ? 11 : 0)) % 12]!;
+  const to = CROP_TINT[(month + (f < 0 ? 0 : 1)) % 12]!;
+  const k = f < 0 ? f + 1 : f;
+  return new Color(
+    from[0] + (to[0] - from[0]) * k,
+    from[1] + (to[1] - from[1]) * k,
+    from[2] + (to[2] - from[2]) * k,
+  );
+}
 /** Intensity of the tactical map's overhead display light when the real sun is weaker. */
 const TACTICAL_MAP_LIGHT = 1.2;
 const MAP_LIGHT_DIR: [number, number, number] = [0.3, 0.9, 0.3];
@@ -54,6 +97,8 @@ export interface EnvironmentLook {
   hemiSky: Color;
   hemiGround: Color;
   hemiIntensity: number;
+  /** Season colour for worked farmland, as a multiplier on the imagery. */
+  cropTint: Color;
   background: Color;
   skyZenith: Color;
   skyHorizon: Color;
@@ -109,6 +154,7 @@ export function environmentLook(env: SimEnvironment, variant: EnvironmentVariant
     hemiSky: HEMI_SKY_NIGHT.clone().lerp(HEMI_SKY_DAY, ambient),
     hemiGround: HEMI_GROUND_NIGHT.clone().lerp(HEMI_GROUND_DAY, ambient),
     hemiIntensity: Math.max(0.04, (variant === 'tactical' ? 1.25 : 0.9) * ambient),
+    cropTint: cropTint(env.date),
     background: skyHorizon.clone(),
     skyZenith,
     skyHorizon,

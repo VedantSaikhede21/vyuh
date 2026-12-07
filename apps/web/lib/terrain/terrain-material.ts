@@ -44,6 +44,7 @@ export interface TerrainUniforms {
   uShadow: IUniform<Texture | null>;
   uShadowOn: IUniform<number>;
   uHorizon: IUniform<Color>;
+  uCropTint: IUniform<Color>;
 }
 
 /** Shared by both views' material programs; values are per material. */
@@ -62,6 +63,7 @@ function fragmentHead(): string {
   uniform float uFadeEnd;
   uniform float uFadeStart;
   uniform vec3 uHorizon;
+  uniform vec3 uCropTint;
   varying vec3 vWorldPos;
   varying float vZoom;
 
@@ -101,6 +103,7 @@ export function syncTerrainUniforms(
 ): void {
   const horizon = look.skyHorizon.clone();
   u.uHorizon.value = encoded ? horizon.convertLinearToSRGB() : horizon;
+  u.uCropTint.value = look.cropTint;
   u.uShadow.value = shadow;
   u.uShadowOn.value = shadow ? look.shadowStrength : 0;
 }
@@ -125,10 +128,12 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
     uShadow: { value: null },
     uShadowOn: { value: 0 },
     uHorizon: { value: new Color() },
+    uCropTint: { value: new Color(1, 1, 1) },
   } satisfies TerrainUniforms;
   const defines = [
     useAlbedo && '#define USE_T_ALBEDO',
     t.ao && '#define USE_T_AO',
+    t.cover && '#define USE_T_COVER',
     t.ground && t.cover && opts.detail && '#define USE_T_DETAIL',
     edgeFade && !atmos && '#define USE_T_EDGE',
   ]
@@ -169,11 +174,25 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
         vec2 tUv = vec2(vWorldPos.x / uSize + 0.5, -vWorldPos.z / uSize + 0.5);
         float tDetail = 0.0;
         float tFade = 0.0;
+        // Land cover says what is growing; the slope says whether it can be
+        // worked. Flat and green is a field, steep and green is rough grass and
+        // forest floor, and bare ground is scree where it is steep. Both the
+        // season tint and the detail blend below are keyed off this.
+        vec4 tCov = vec4(0.0);
+        float tFlat = 0.0;
+        vec3 tN = vec3(0.0, 1.0, 0.0);
+        #ifdef USE_T_COVER
+          tCov = texture2D(uCoverMap, tUv);
+          tN = texture2D(uNormalMap, tUv).xyz * 2.0 - 1.0;
+          tFlat = smoothstep(0.93, 0.985, tN.y);
+        #endif
+        // A field is a field: once the cover says it is growing, it takes the
+        // season in full. The raw density would dilute the tint to nothing.
+        float tCrop = smoothstep(0.25, 0.7, tCov.g) * tFlat;
         #ifdef USE_T_DETAIL
           float tDist = length(cameraPosition - vWorldPos) / max(vZoom, 1.0);
           tFade = 1.0 - smoothstep(${DETAIL_FADE_NEAR_M.toFixed(1)}, ${DETAIL_FADE_FAR_M.toFixed(1)}, tDist);
           if (tFade > 0.002) {
-            vec3 tN = texture2D(uNormalMap, tUv).xyz * 2.0 - 1.0;
             vec4 tG = tGround(vWorldPos.xz / ${GROUND_TILE_M.toFixed(1)});
             // A map projected straight down smears into stripes on anything
             // steep, and half of J&K is steep. Past about 25 degrees a second
@@ -188,12 +207,7 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
                 vec2(dot(vWorldPos.xz, tAcross), vWorldPos.y) / ${GROUND_TILE_M.toFixed(1)};
               tG = mix(tG, tGround(tVertUv), tTri);
             }
-            // Land cover says what is growing; the slope says whether it can be
-            // worked. Flat and green is a field, steep and green is rough grass
-            // and forest floor, and bare ground is scree where it is steep.
-            vec4 tCov = texture2D(uCoverMap, tUv);
-            float tFlat = smoothstep(0.93, 0.985, tN.y);
-            float wCrop = tCov.g * tFlat;
+            float wCrop = tCrop;
             float wGrass = tCov.g * (1.0 - tFlat);
             float wRock = tCov.b;
             float wSum = max(wCrop + wGrass + wRock, 0.001);
@@ -205,6 +219,9 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
         #endif
         #ifdef USE_T_ALBEDO
           vec3 tAlbedo = texture2D(uAlbedoMap, tUv).rgb;
+          // Worked fields change colour through the year; the imagery is one
+          // season's median, so the tint is relative to the month it was shot.
+          tAlbedo *= mix(vec3(1.0), uCropTint, tCrop);
           diffuseColor.rgb = mix(diffuseColor.rgb, tAlbedo, uBlend);
         #endif
         diffuseColor.rgb *= 1.0 + tDetail * 0.42 * uBlend;`,

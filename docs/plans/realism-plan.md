@@ -197,9 +197,14 @@ Classes come from the land cover plus the slope; untiled with IQ's two-sample me
 steep ground gets the facing vertical plane. Stills: `apps/web/e2e/reference/r3/`
 (with `cmp-*` against `r2-clouds/`) and the close-ups in `r3-ground/`.
 
-**R3b — still to do:** Punjab field season tint by month; a physically based terrain
-material (deferred to R6, where wet ground is what actually needs it, so that the
-change lands with the thing that justifies it).
+**R3b — field season tint: done 2026-12-07** (decision 196). Measured from the
+imagery's own month (Punjab's composite is February–March), applied to flat vegetated
+ground only, deliberately small. `?date=` on the dev hero route renders any month;
+stills in `apps/web/e2e/reference/r3-season/`.
+
+**Left out of R3 on purpose:** a physically based terrain material, deferred to R6
+where wet ground is what actually needs it, so the change lands with the thing that
+justifies it.
 
 **Do** (original, before the measurement above)
 - **Land-cover map.** `cover.png` already exists. Check its classes against ESA WorldCover (10 m, free, CC BY 4.0: tree cover, shrubland, grassland, cropland, built-up, bare, snow and ice, water, wetland). If ours is coarser, rebuild from WorldCover in `scripts/terrain/build_display.py`.

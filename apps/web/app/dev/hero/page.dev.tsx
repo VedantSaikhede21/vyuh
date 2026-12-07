@@ -151,12 +151,17 @@ function Hero() {
       if (!raw) throw new Error(`Unknown scenario ${code}`);
       let scenario = withBirds(Scenario.parse(raw), Number(q.get('birds') ?? 0));
       const world = await loadWorld(scenario.terrain.preset);
+      // ?hour= and ?date= move the scenario's clock and calendar, for sun angle
+      // and field-season stills (realism plan R3).
       const hour = q.get('hour');
-      if (hour && world.meta) {
+      const date = q.get('date');
+      if ((hour || date) && world.meta) {
         const env = scenario.environment;
+        const time = hour ?? env.time;
+        const day = date ?? env.date;
         scenario = Scenario.parse({
           ...scenario,
-          environment: { ...env, time: hour, isNight: isNightAt(env.date, hour, world.meta) },
+          environment: { ...env, date: day, time, isNight: isNightAt(day, time, world.meta) },
         });
       }
       const runtime = new SimRuntime(scenario, world, 'PRACTICE');

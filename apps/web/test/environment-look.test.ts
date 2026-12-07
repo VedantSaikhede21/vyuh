@@ -1,6 +1,6 @@
 import type { SimEnvironment } from '@vyuh/sim-core';
 import { describe, expect, it } from 'vitest';
-import { environmentLook } from '../lib/sim/environment-look';
+import { cropTint, environmentLook } from '../lib/sim/environment-look';
 
 const env = (elDeg: number, visibilityM = 20_000, azDeg = 180): SimEnvironment => ({
   date: '2026-12-21',
@@ -53,5 +53,42 @@ describe('environmentLook', () => {
     const { r, g, b } = environmentLook(env(36), 'eo').background;
     expect(b).toBeGreaterThan(r);
     expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeLessThan(0.6);
+  });
+});
+
+describe('field season tint (realism plan R3)', () => {
+  // The Punjab imagery is a February–March median composite, so those months
+  // are the reference and everything else is a shift away from them.
+  it('leaves the imagery alone in the month it was shot', () => {
+    const t = cropTint('2026-03-01');
+    expect(t.r).toBeCloseTo(1, 2);
+    expect(t.g).toBeCloseTo(1, 2);
+    expect(t.b).toBeCloseTo(1, 2);
+  });
+
+  it('turns the fields gold as the wheat ripens and back to green under rice', () => {
+    const april = cropTint('2026-04-15');
+    const september = cropTint('2026-09-15');
+    expect(april.r).toBeGreaterThan(april.b);
+    expect(september.g).toBeGreaterThan(september.r);
+    expect(april.r - april.b).toBeGreaterThan(september.g - september.r);
+  });
+
+  it('is a tint, never a repaint', () => {
+    for (let m = 1; m <= 12; m++) {
+      const t = cropTint(`2026-${String(m).padStart(2, '0')}-15`);
+      for (const c of [t.r, t.g, t.b]) {
+        expect(c).toBeGreaterThan(0.75);
+        expect(c).toBeLessThan(1.25);
+      }
+    }
+  });
+
+  it('slides between months instead of stepping on the first', () => {
+    const last = cropTint('2026-03-31');
+    const first = cropTint('2026-04-01');
+    expect(Math.abs(first.r - last.r)).toBeLessThan(0.02);
+    // ...but a whole month apart is a real change.
+    expect(cropTint('2026-04-15').r - cropTint('2026-03-15').r).toBeGreaterThan(0.1);
   });
 });
