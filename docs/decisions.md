@@ -363,3 +363,40 @@ the foliage vanished completely until `scripts/assets/optimize.mjs` gained
   `Pine Medium` 1.435. Assigning 1.45 to both made the chinar's leaves a third of
   their proper size and the eucalyptus nearly bare. Every species now scales the
   preset value instead of replacing it, and the file says so at the top.
+
+## 2026-12-08 — Realism R4a: where the trees stand
+
+**203. Placement is derived from data the presets already hold, niche by niche,
+not painted by hand or scattered uniformly.** A uniform scatter weighted by
+greenness is what the old pass did, and from the air it reads as noise: real
+ground has lines in it. `scripts/terrain/place_trees.py` builds one boolean mask
+per *niche* and samples each on its own spacing, so the pattern comes out of the
+land use rather than out of the random seed.
+
+In J&K the masks are elevation bands — a valley floor (flat, low, where the
+villages and orchards are), closed forest above it, and the thinning treeline
+band above that — keyed on the **tree class of the land cover, not greenness**,
+because alpine grass reads just as green as a cedar forest and was previously
+being planted with trees. In Punjab and the town the masks are land use:
+the *boundary* between two worked fields (the line of poplars that defines a
+Punjab view from the air), the bank of a canal, and a ring around the building
+footprints at village or street spacing. Each niche has its own spacing and its
+own keep fraction, because a planted row has gaps where a gate is and a forest
+does not.
+
+Species are chosen per tree by the weights each one declares for that preset and
+niche in `scripts/trees/species.mjs`; nothing in the Python lists a species by
+name, so adding a tenth species is a one-file change. `roadside` weights are
+declared and deliberately unused: the presets carry OSM buildings but no roads.
+
+Record layout 2 spends the byte that was spare on a species index, so
+`meta.vegetationVersion` now says which layout a preset's `vegetation.bin` uses.
+Still display only — the sim's line of sight reads the heightmap and the building
+footprints and never a tree, so none of this can move a detection or a score.
+
+**Bugs this step produced, all of them silent:** the preset's grids do not share a
+resolution (heightmap 512, `cover.png` 768, `classes.png` 512), so masks are put
+on the cover grid first; a coordinate exactly on the north or east edge indexed
+one cell past the end, which the previous pass did too; and the village ring came
+out empty on every preset because at 18 m a cell the 26 m radius rounded to one
+cell, and a one-cell dilation minus itself is nothing.

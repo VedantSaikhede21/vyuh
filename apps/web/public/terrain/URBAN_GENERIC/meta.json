@@ -22,7 +22,8 @@
     "ao": "ao.png",
     "albedo": "albedo.jpg",
     "cover": "cover.png",
-    "classes": "classes.png"
+    "classes": "classes.png",
+    "vegetation": "vegetation.bin"
   },
   "source": "Copernicus DEM GLO-30 (Copernicus_DSM_COG_10_N29_00_E076_00_DEM); local AEQD grid, bilinear",
   "attribution": [
@@ -48,5 +49,6 @@
     "licence": "Copernicus Sentinel data terms (free, full and open; attribution required)",
     "credit": "Contains modified Copernicus Sentinel data 2023-2024, processed by VYUH"
   },
-  "displayHash": "75618922fa"
+  "displayHash": "d92ba0a80f",
+  "vegetationVersion": 2
 }

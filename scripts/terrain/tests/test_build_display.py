@@ -7,7 +7,6 @@ from build_display import (
     median_composite,
     month_windows,
     parse_scenes,
-    place_vegetation,
     reflectance_to_srgb,
     sky_view,
 )
@@ -94,19 +93,3 @@ def test_credit_wording():
     assert imagery_credit(["2024-09-01", "2025-10-01"]) == (
         "Contains modified Copernicus Sentinel data 2024-2025, processed by VYUH"
     )
-
-
-def test_trees_are_reproducible_and_respect_elevation_and_slope():
-    heights = np.zeros((64, 64))
-    heights[:, 40:] = 2000.0  # the east side is above the tree line
-    cover = np.full((64, 64), 255, dtype="uint8")
-    a = place_vegetation(heights, 2500.0, 2000.0, cover, seed=2)
-    b = place_vegetation(heights, 2500.0, 2000.0, cover, seed=2)
-    assert a.size > 100
-    assert np.array_equal(a, b)
-    assert (a["x"] / 65535.0).max() < 0.65
-
-
-def test_no_trees_where_the_cover_is_bare():
-    cover = np.zeros((64, 64), dtype="uint8")
-    assert place_vegetation(np.zeros((64, 64)), 2500.0, 2000.0, cover).size == 0

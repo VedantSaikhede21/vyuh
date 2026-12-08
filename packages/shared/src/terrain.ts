@@ -83,6 +83,11 @@ export const TerrainPresetMeta = named(
       imagery: TerrainImagery.optional(),
       /** Cache-buster for display files. Independent of `revision`, which is sim content. */
       displayHash: z.string().min(1).optional(),
+      /**
+       * Record layout of `files.vegetation` (absent = 1). 1 = one conifer kind;
+       * 2 = byte 4 is an index into the tree species list. Display only.
+       */
+      vegetationVersion: z.int().min(1).optional(),
     })
     .superRefine((m, ctx) => {
       if (m.relMaxM < m.relMinM) {

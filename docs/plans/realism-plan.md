@@ -242,6 +242,28 @@ justifies it.
 | Punjab | Village edges, yards | Dek, shisham, mulberry, kikar | 8 to 20 m | Round, spreading crowns |
 | Urban | Streets, compounds | Neem-like round crowns, a few palms | 8 to 18 m | Round |
 
+**Band correction, made while building R4a.** The table's altitudes were written
+before the preset was measured. The committed JK_MOUNTAIN preset runs **2,430 m on
+the valley floor to 5,315 m on the peaks**, so "below about 2,400 m" is off the map
+entirely and every tree would have been a fir. The built bands are valley floor
+below 2,850 m, closed conifer forest below 3,100 m, and a thinning birch treeline
+below 3,650 m, with nothing above. Which species fills each band is unchanged.
+Forest is keyed on the land cover's **tree class, not greenness**: alpine grass
+reads just as green as a cedar forest, and the previous pass planted trees on it.
+
+**R4a — built** (2026-12-08, decisions 201–203): nine species × three variants
+generated headless by `scripts/trees/build.mjs`, two detail levels each; placement
+for all three presets by `scripts/terrain/place_trees.py`. Two departures from
+**Do** below, both deliberate: no Poly Haven scanned trees (generating nine tuned
+species beat repeating one scan — decision 201), and two detail levels rather than
+three, because the impostor belongs with the renderer in R4b.
+
+**R4b — still to do:** `components/sim/vegetation-mesh.tsx` still draws two cones a
+tree, so none of the models are on screen yet. Needs `@three.ez/instanced-mesh`
+with per-instance level switching by size on screen, the octahedral impostor as
+level 2, wind sway from scenario wind, the leaf back-lighting term, tree shadows,
+and the first FPS measurement of the step.
+
 **Do**
 - Make each species with EZ-Tree (MIT licence, exports GLB) from its pine, aspen, ash and oak presets, tuned to the shapes above. Three variants per species. Use Poly Haven scanned trees where a close match exists.
 - Three detail levels per tree: full mesh, a simplified mesh, and an octahedral impostor (a flat card that shows the right picture from any angle). Use `@three.ez/instanced-mesh` (InstancedMesh2), which culls with a BVH and switches levels per instance. The published demo runs 200,000 trees this way.

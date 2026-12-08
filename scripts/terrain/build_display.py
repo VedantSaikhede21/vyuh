@@ -6,7 +6,7 @@ recorded sessions stay valid. Adds to <out>/<NAME>/:
   classes.png  ESA WorldCover fractions, north up: R tree, G cropland, B built-up, A grass
   cover.png    land cover, north up: R water, G vegetation density, B bare ground, A snow
   ao.png       north up: R sky-view (ambient occlusion), G curvature (0.5 = flat)
-  vegetation.bin  conifers placed from the land cover (--trees), see write_vegetation_bin
+  vegetation.bin  trees placed from the land cover and buildings (--trees), see place_trees.py
 and records the imagery and its credit in meta.json. The tiling ground-detail
 texture that used to be made here is now gen_ground.py's ground.png (decision 195).
 
@@ -37,6 +37,13 @@ from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
 
 from build_preset import DEFAULT_OUT, MAX_PRESET_BYTES, Grid, PresetError, decode_heights
+from place_trees import (
+    VEGETATION_VERSION,
+    counts_by_species,
+    load_species,
+    place,
+    write_vegetation_bin,
+)
 
 STAC_URL = "https://earth-search.aws.element84.com/v1"
 COLLECTION = "sentinel-2-c1-l2a"
@@ -58,14 +65,8 @@ NDSI_SNOW = 0.4
 AO_DIRECTIONS = 16
 AO_STEPS = 24
 AO_RANGE_M = 1500.0
-# Tree placement (terrain plan §9.1). Conifer belt of the western Himalaya.
-TREE_SPACING_M = 12.0
-TREE_MAX_SLOPE = 0.78  # ~38°
-TREE_MIN_ELEV_M = 2300.0
-TREE_MAX_ELEV_M = 3450.0
-TREE_MIN_COVER = 150
-TREE_CAP = 50_000
-TREE_RECORD = np.dtype([("x", "<u2"), ("z", "<u2"), ("kind", "u1"), ("scale", "u1")])
+# Tree placement moved to place_trees.py in realism R4: it now picks a species
+# per niche and covers all three presets, not just the J&K conifer belt.
 # ESA WorldCover 2021 v200: 10 m global land cover, CC BY 4.0, public COGs on AWS in
 # 3-degree tiles named by their south-west corner (realism plan R3, decision 197).
 WORLDCOVER_URL = (
@@ -295,57 +296,6 @@ def ao_channels(h_south_first: np.ndarray, step_m: float) -> np.ndarray:
     return (np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype("uint8")
 
 
-def place_vegetation(
-    h_south_first: np.ndarray,
-    origin_elev_m: float,
-    size_m: float,
-    cover_north_up: np.ndarray,
-    seed: int = 1,
-) -> np.ndarray:
-    """Trees as a TREE_RECORD array: x, z quantised over the preset (0 = west / south),
-    kind 0 = conifer, scale 0..255 = 0.8..1.3. The same seed gives the same trees."""
-    rng = np.random.default_rng(seed)
-    n = h_south_first.shape[0]
-    count = int(size_m / TREE_SPACING_M)
-    edges = (np.arange(count) + 0.5) / count
-    u, v = np.meshgrid(edges, edges)  # east, north fractions
-    u = np.clip(u + rng.uniform(-0.4, 0.4, u.shape) / count, 0.0, 0.9999)
-    v = np.clip(v + rng.uniform(-0.4, 0.4, v.shape) / count, 0.0, 0.9999)
-
-    cover_n = cover_north_up.shape[0]
-    density = cover_north_up[((1.0 - v) * cover_n).astype(int), (u * cover_n).astype(int)]
-    grid_r = (v * (n - 1)).astype(int)
-    grid_c = (u * (n - 1)).astype(int)
-    elev = h_south_first[grid_r, grid_c] + origin_elev_m
-    step = size_m / (n - 1)
-    gr, gc = np.gradient(h_south_first, step)
-    slope = np.hypot(gr, gc)[grid_r, grid_c]
-    keep = (
-        (density >= TREE_MIN_COVER)
-        & (slope <= TREE_MAX_SLOPE)
-        & (elev >= TREE_MIN_ELEV_M)
-        & (elev <= TREE_MAX_ELEV_M)
-        & (rng.uniform(0.0, 255.0, u.shape) < density)
-    )
-    xs, zs = u[keep], v[keep]
-    if xs.size > TREE_CAP:
-        pick = rng.choice(xs.size, TREE_CAP, replace=False)
-        pick.sort()
-        xs, zs = xs[pick], zs[pick]
-    out = np.zeros(xs.size, dtype=TREE_RECORD)
-    out["x"] = (xs * 65535.0).astype("<u2")
-    out["z"] = (zs * 65535.0).astype("<u2")
-    out["scale"] = rng.integers(0, 256, xs.size, dtype="u1")
-    return out
-
-
-def write_vegetation_bin(path: Path, trees: np.ndarray) -> None:
-    path.write_bytes(trees.astype(TREE_RECORD).tobytes())
-
-
-# ---- files ----------------------------------------------------------------
-
-
 def write_png(path: Path, bands_last: np.ndarray) -> None:
     arr = np.moveaxis(bands_last, -1, 0)
     with rasterio.open(
@@ -498,6 +448,8 @@ def update_meta(
             meta["attribution"] = [*meta["attribution"], credit]
     if trees:
         files["vegetation"] = "vegetation.bin"
+        # The client reads this to know what a record means (place_trees.py).
+        meta["vegetationVersion"] = VEGETATION_VERSION
     display = [files[k] for k in ("ao", "albedo", "cover", "classes", "vegetation") if k in files]
     meta["displayHash"] = display_hash(folder, display)
     meta_path.write_text(
@@ -523,6 +475,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     p.add_argument("--worldcover-url", default=None, help="override the WorldCover COG URL")
     p.add_argument("--trees", action="store_true", help="place vegetation.bin from cover.png")
     p.add_argument("--seed", type=int, default=1, help="tree placement seed")
+    p.add_argument(
+        "--species",
+        type=Path,
+        default=Path(__file__).resolve().parent / "species.json",
+        help="species list written by scripts/trees/build.mjs",
+    )
     return p.parse_args(argv)
 
 
@@ -555,10 +513,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.trees:
         with rasterio.open(folder / "cover.png") as src:
-            density = src.read(2)
-        trees = place_vegetation(heights, meta["originElevM"], meta["sizeM"], density, args.seed)
+            cover = np.dstack([src.read(i) for i in range(1, src.count + 1)])
+        classes_nu = None
+        classes_path = folder / "classes.png"
+        if classes_path.exists():
+            with rasterio.open(classes_path) as src:
+                classes_nu = np.dstack([src.read(i) for i in range(1, src.count + 1)])
+        buildings = None
+        b_path = folder / meta["files"].get("buildings", "buildings.geojson")
+        if b_path.exists():
+            buildings = json.loads(b_path.read_text(encoding="utf-8")).get("features", [])
+        species = load_species(args.species)
+        trees = place(
+            args.name,
+            heights,
+            meta["originElevM"],
+            meta["sizeM"],
+            cover,
+            classes_nu,
+            buildings,
+            species,
+            args.seed,
+        )
         write_vegetation_bin(folder / "vegetation.bin", trees)
-        print(f"{args.name}: {trees.size} trees")
+        print(f"{args.name}: {trees.size} trees — {counts_by_species(trees, species)}")
     update_meta(folder, imagery, args.trees, classes)
     return 0
 

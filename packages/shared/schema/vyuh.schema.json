@@ -5509,6 +5509,11 @@
         "displayHash": {
           "type": "string",
           "minLength": 1
+        },
+        "vegetationVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [

@@ -1201,6 +1201,9 @@ class TerrainPresetMeta(BaseModel):
     revision: Annotated[int | None, Field(ge=1, le=9007199254740991)] = None
     imagery: TerrainImagery | None = None
     display_hash: Annotated[str | None, Field(alias="displayHash", min_length=1)] = None
+    vegetation_version: Annotated[
+        int | None, Field(alias="vegetationVersion", ge=1, le=9007199254740991)
+    ] = None
 
 
 class TerrainRef(BaseModel):

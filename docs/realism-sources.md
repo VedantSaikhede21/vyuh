@@ -175,3 +175,16 @@ a survey of any location:
 | Eucalyptus (`eucalyptus`) | Punjab field edges and roads | 20–35 m |
 | Shisham, dek and kikar, *Dalbergia sissoo*, *Melia*, *Acacia* (`shisham`) | Punjab villages and roads | 8–20 m |
 | Neem and other round street trees, *Azadirachta indica* (`neem`) | Town streets, village yards | 8–18 m |
+
+**Where they stand** (`scripts/terrain/place_trees.py`) comes from data the preset
+already holds — the heightmap, the ESA WorldCover classes in `classes.png`, the
+water channel of `cover.png` and the OSM building footprints — never from a
+hand-painted map. The J&K elevation bands are **representative** of the western
+Himalaya, taken from general descriptions of the forest belts rather than any
+survey: a valley floor to about 2,850 m, closed conifer forest to about 3,100 m,
+and a thinning birch treeline to about 3,650 m, with nothing above it. The
+committed JK_MOUNTAIN preset runs 2,430–5,315 m, so all three bands appear on it.
+Punjab and the town use land use instead of altitude: the boundary between two
+worked fields, the bank of a canal, and a ring about 26 m around a building.
+Spacings (9 m in closed forest, 5 m along a planted row, 16 m along a street) are
+chosen to look right from the air, not measured.

@@ -83,6 +83,12 @@ from `scripts/trees/species.mjs`. Sizes in KB. Sources and licences in
 | Bark maps, 4 sets × 4 | `models/trees/tex/<type>_{color,normal,roughness,ao}_1k.jpg` | Poly Haven (oak, willow), texturecan (birch, pine), via EZ-Tree | CC0 / free commercial | 2,100 total |
 | Leaf atlases, 4 | `models/trees/tex/<type>_color.png` | EZ-Tree | MIT | 865 total |
 
+Placement ships with each terrain preset as `vegetation.bin`, 6 bytes a tree
+(position, species index, size), written by `scripts/terrain/place_trees.py` and
+versioned by `meta.vegetationVersion`: JK_MOUNTAIN 101,917 trees / 597 KB,
+PUNJAB_PLAINS 124,369 / 729 KB, URBAN_GENERIC 50,238 / 294 KB. Preset totals stay
+inside the 10 MB budget at 3.5 / 4.4 / 5.8 MB.
+
 Per-tree cost, level 0 → level 1: deodar 35.9k → 4.1k triangles, fir 42.2k → 4.7k,
 chinar 41.8k → 4.4k, shisham 21.6k → 2.1k, poplar 16.2k → 1.4k, bluepine 15.0k →
 5.0k, neem 13.5k → 1.4k, eucalyptus 10.1k → 0.8k, birch 3.1k → 0.4k. Level 1 drops
