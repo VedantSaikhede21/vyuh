@@ -359,6 +359,12 @@ the foliage vanished completely until `scripts/assets/optimize.mjs` gained
 - Leaves hang off the *last* branch level. `Pine Large` has `children[2] = 0`, so
   asking for three levels spawned no level-3 branches and therefore no leaves at
   all — a bare frame that still exported cleanly.
+- The asset pipeline's `join` step welds every primitive that shares a material,
+  across nodes, so a file holding two detail levels of one model came out as a
+  single mesh with both levels on top of each other — twice the triangles, and no
+  level to choose. Nothing in `/dev/trees` showed it, because `?lod=1` was then
+  drawing the same welded mesh as `?lod=0`. `scripts/assets/optimize.mjs` gained
+  `--no-join` and the trees were rebuilt (found while writing the renderer).
 - `leaves.size` is relative to the preset, not absolute: `Oak Large` ships 4.5 and
   `Pine Medium` 1.435. Assigning 1.45 to both made the chinar's leaves a third of
   their proper size and the eucalyptus nearly bare. Every species now scales the

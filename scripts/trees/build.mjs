@@ -267,6 +267,10 @@ for (const species of todo) {
           // The bark and leaf maps are bound at runtime, so nothing in the GLB
           // reads the UVs and they would otherwise be pruned away.
           '--keep-attributes',
+          // Both detail levels share the bark and leaf materials, and join
+          // welds every primitive of one material together: without this the
+          // file holds one mesh with lod0 and lod1 on top of each other.
+          '--no-join',
         ],
         { stdio: ['ignore', 'ignore', 'inherit'] },
       );

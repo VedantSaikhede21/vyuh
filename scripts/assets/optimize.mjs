@@ -2,7 +2,7 @@
 // geometry and KTX2 (Basis Universal) textures, ready for apps/web/lib/assets.
 //
 //   node scripts/assets/optimize.mjs <input.gltf|glb> <output.glb> [--texture-size 1024]
-//       [--no-simplify] [--keep-attributes]
+//       [--no-simplify] [--keep-attributes] [--no-join]
 //
 // Runs the pinned gltf-transform CLI through npx (as scripts/models/build.mjs does,
 // decision 175). KTX2 needs Khronos KTX-Software's `ktx` CLI (4.3 or later) on this
@@ -22,7 +22,7 @@ function usage(msg) {
   if (msg) console.error(msg);
   console.error(
     'usage: node scripts/assets/optimize.mjs <input> <output.glb> [--texture-size N]' +
-      ' [--no-simplify] [--keep-attributes]',
+      ' [--no-simplify] [--keep-attributes] [--no-join]',
   );
   process.exit(2);
 }
@@ -44,6 +44,12 @@ const simplify = !args.includes('--no-simplify');
 // GLB (the trees, realism plan R4). Without UVs every leaf card samples one
 // texel and the foliage disappears.
 const keepAttributes = args.includes('--keep-attributes');
+// `join` merges every primitive that shares a material, across nodes. A file
+// holding several detail levels of the same model therefore comes out with the
+// levels welded into one mesh and all of them drawn at once (the trees, realism
+// plan R4: the first build shipped lod0 and lod1 superimposed). Nothing is lost
+// by turning it off when each material already has exactly one primitive.
+const join = !args.includes('--no-join');
 
 const env = { ...process.env };
 env.PATH = [...KTX_DIRS.filter((d) => fs.existsSync(d)), env.PATH ?? ''].join(path.delimiter);
@@ -73,6 +79,7 @@ execFileSync(
     '--simplify',
     String(simplify),
     ...(keepAttributes ? ['--prune-attributes', 'false'] : []),
+    ...(join ? [] : ['--join', 'false']),
   ],
   { env, stdio: ['ignore', 'inherit', 'inherit'], shell: true },
 );

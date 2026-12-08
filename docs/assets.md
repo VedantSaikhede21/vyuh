@@ -89,9 +89,12 @@ versioned by `meta.vegetationVersion`: JK_MOUNTAIN 101,917 trees / 597 KB,
 PUNJAB_PLAINS 124,369 / 729 KB, URBAN_GENERIC 50,238 / 294 KB. Preset totals stay
 inside the 10 MB budget at 3.5 / 4.4 / 5.8 MB.
 
-Per-tree cost, level 0 → level 1: deodar 35.9k → 4.1k triangles, fir 42.2k → 4.7k,
-chinar 41.8k → 4.4k, shisham 21.6k → 2.1k, poplar 16.2k → 1.4k, bluepine 15.0k →
-5.0k, neem 13.5k → 1.4k, eucalyptus 10.1k → 0.8k, birch 3.1k → 0.4k. Level 1 drops
+Per-tree cost, level 0 → level 1: fir 43.4k → 4.8k triangles, deodar 38.2k → 4.3k,
+chinar 37.9k → 4.1k, shisham 22.8k → 2.2k, poplar 17.2k → 1.5k, bluepine 16.0k →
+5.2k, neem 13.5k → 1.4k, eucalyptus 11.4k → 0.9k, birch 3.4k → 0.4k. Level 1 drops
 a branch level, coarsens the rings and halves the leaf cards at a larger size: a
 mesh simplifier cannot be used, because it welds the alpha-tested leaf cards into
-rubbish.
+rubbish. Each GLB holds both levels as four nodes — `bark_lod0`, `leaf_lod0`,
+`bark_lod1`, `leaf_lod1` — which is why the build passes `--no-join`: the
+optimizer's join step welds every primitive sharing a material, so without it the
+two levels come out as one mesh and both are drawn at once.
