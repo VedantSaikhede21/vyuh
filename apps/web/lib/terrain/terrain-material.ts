@@ -280,6 +280,9 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
         vec3 tMatRatio = vec3(1.0);
         vec3 tDbg = vec3(0.0);
         float tMatFade = 0.0;
+        // Declared here, not inside USE_T_DETAIL: the debug block below reads it
+        // whatever the preset's files allow, and GLSL compiles every branch.
+        float tFade = 0.0;
         // Land cover says what is growing; the slope says whether it can be
         // worked. Both the season tint and every material weight key off this.
         vec4 tCov = vec4(0.0);
@@ -310,7 +313,7 @@ export function terrainMaterial(opts: TerrainMaterialOptions): {
         #ifdef USE_T_DETAIL
           float tDist = length(cameraPosition - vWorldPos) / max(vZoom, 1.0);
           vec3 tUn = tUntile(vWorldPos.xz / ${GROUND_TILE_M.toFixed(1)});
-          float tFade =
+          tFade =
             1.0 - smoothstep(${DETAIL_FADE_NEAR_M.toFixed(1)}, ${DETAIL_FADE_FAR_M.toFixed(1)}, tDist);
           if (tFade > 0.002) {
             vec2 tGUv = vWorldPos.xz / ${GROUND_TILE_M.toFixed(1)};
