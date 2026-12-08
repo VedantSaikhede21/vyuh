@@ -58,6 +58,9 @@ const nextConfig: NextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: join(import.meta.dirname, '../..') }
     : {}),
   devIndicators: false,
+  // Set by `next upgrade --agent=security` (Next 16.4.1 -> 16.5.1): records that an
+  // agent performed the security upgrade for this app.
+  experimental: { agentUpgrade: 'security' },
   env: { NEXT_PUBLIC_WEB_BUILD: buildId() },
   // Dev-only routes (/dev/ui, /dev/hero) are `page.dev.tsx` and do not exist in
   // production builds (decision 63).
