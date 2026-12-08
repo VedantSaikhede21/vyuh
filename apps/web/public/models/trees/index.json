@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "species": {
+    "deodar": {
+      "label": "Deodar cedar (Cedrus deodara)",
+      "heightM": [
+        25,
+        45
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 3,
+          "valley": 1
+        }
+      },
+      "look": {
+        "bark": "pine",
+        "leaf": "pine",
+        "barkTint": 16777215,
+        "leafTint": 12175789,
+        "alphaTest": 0.3
+      },
+      "files": [
+        "deodar_v0.glb",
+        "deodar_v1.glb",
+        "deodar_v2.glb"
+      ]
+    },
+    "bluepine": {
+      "label": "Blue pine (Pinus wallichiana)",
+      "heightM": [
+        25,
+        40
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 3,
+          "treeline": 1
+        }
+      },
+      "look": {
+        "bark": "pine",
+        "leaf": "pine",
+        "barkTint": 16777215,
+        "leafTint": 11125922,
+        "alphaTest": 0.3
+      },
+      "files": [
+        "bluepine_v0.glb",
+        "bluepine_v1.glb",
+        "bluepine_v2.glb"
+      ]
+    },
+    "fir": {
+      "label": "Himalayan fir and spruce (Abies pindrow, Picea smithiana)",
+      "heightM": [
+        35,
+        55
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 2,
+          "treeline": 3
+        }
+      },
+      "look": {
+        "bark": "pine",
+        "leaf": "pine",
+        "barkTint": 16777215,
+        "leafTint": 7309930,
+        "alphaTest": 0.3
+      },
+      "files": [
+        "fir_v0.glb",
+        "fir_v1.glb",
+        "fir_v2.glb"
+      ]
+    },
+    "birch": {
+      "label": "Himalayan birch (Betula utilis)",
+      "heightM": [
+        6,
+        12
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "treeline": 4
+        }
+      },
+      "look": {
+        "bark": "birch",
+        "leaf": "ash",
+        "barkTint": 15262940,
+        "leafTint": 10465908,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "birch_v0.glb",
+        "birch_v1.glb",
+        "birch_v2.glb"
+      ]
+    },
+    "poplar": {
+      "label": "Poplar (Populus nigra, planted in rows)",
+      "heightM": [
+        20,
+        35
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "valley": 3
+        },
+        "PUNJAB_PLAINS": {
+          "fieldEdge": 3,
+          "waterway": 3,
+          "roadside": 2
+        }
+      },
+      "look": {
+        "bark": "birch",
+        "leaf": "aspen",
+        "barkTint": 16777215,
+        "leafTint": 11059296,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "poplar_v0.glb",
+        "poplar_v1.glb",
+        "poplar_v2.glb"
+      ]
+    },
+    "chinar": {
+      "label": "Chinar and willow (Platanus orientalis, Salix)",
+      "heightM": [
+        15,
+        30
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "valley": 4
+        }
+      },
+      "look": {
+        "bark": "willow",
+        "leaf": "oak",
+        "barkTint": 16774097,
+        "leafTint": 9416807,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "chinar_v0.glb",
+        "chinar_v1.glb",
+        "chinar_v2.glb"
+      ]
+    },
+    "eucalyptus": {
+      "label": "Eucalyptus (planted on field edges and roads)",
+      "heightM": [
+        20,
+        35
+      ],
+      "where": {
+        "PUNJAB_PLAINS": {
+          "fieldEdge": 2,
+          "roadside": 3,
+          "waterway": 1
+        }
+      },
+      "look": {
+        "bark": "birch",
+        "leaf": "ash",
+        "barkTint": 13552830,
+        "leafTint": 9939844,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "eucalyptus_v0.glb",
+        "eucalyptus_v1.glb",
+        "eucalyptus_v2.glb"
+      ]
+    },
+    "shisham": {
+      "label": "Shisham, dek and kikar (Dalbergia sissoo, Melia, Acacia)",
+      "heightM": [
+        8,
+        20
+      ],
+      "where": {
+        "PUNJAB_PLAINS": {
+          "village": 4,
+          "roadside": 1,
+          "fieldEdge": 1
+        },
+        "URBAN_GENERIC": {
+          "street": 1
+        }
+      },
+      "look": {
+        "bark": "oak",
+        "leaf": "oak",
+        "barkTint": 16774097,
+        "leafTint": 8823385,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "shisham_v0.glb",
+        "shisham_v1.glb",
+        "shisham_v2.glb"
+      ]
+    },
+    "neem": {
+      "label": "Neem and other round street trees (Azadirachta indica)",
+      "heightM": [
+        8,
+        18
+      ],
+      "where": {
+        "URBAN_GENERIC": {
+          "street": 4,
+          "village": 2
+        },
+        "PUNJAB_PLAINS": {
+          "village": 2
+        }
+      },
+      "look": {
+        "bark": "oak",
+        "leaf": "oak",
+        "barkTint": 16774097,
+        "leafTint": 8363096,
+        "alphaTest": 0.5
+      },
+      "files": [
+        "neem_v0.glb",
+        "neem_v1.glb",
+        "neem_v2.glb"
+      ]
+    }
+  },
+  "niches": [
+    "forest",
+    "treeline",
+    "valley",
+    "fieldEdge",
+    "waterway",
+    "roadside",
+    "village",
+    "street"
+  ]
+}

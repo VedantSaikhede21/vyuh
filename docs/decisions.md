@@ -327,3 +327,39 @@ The repo moved from a OneDrive-synced folder on C: to `D:\dev\vyuh` (C: was full
 199. **The terrain is physically based now, and the sky reflection it would need was tried and taken out again.** Decision 195 left the PBR material to R6; the audit moved it here, because a roughness is what makes low sun, wet ground and a snowfield read differently from dry earth, and `MeshLambertMaterial` has no term for any of it. The terrain is `MeshStandardMaterial`, metalness 0, with roughness from the mix of land-cover classes — a weighted mean of each layer's own measured mean roughness, computed from a uniform array with no texture read, so the whole map has a roughness and not just the ground underfoot; near the camera the sampled value refines it. Diffuse brightness is unchanged (both models use `albedo / π × irradiance`), so decision 194's exposure calibration still holds. An analytic indirect-specular term was added and removed within the step: with no environment map three has no indirect specular at all, so a Schlick term against the sky colour looked like the cheap stand-in — but it adds a constant to every pixel, and wherever the material darkened the ground the sheen stayed put and the shadows turned sky-blue. The sun's own specular is computed properly by the lighting and is what the per-class roughness is really for. A real sky reflection wants a small cubemap baked from the sky dome; that belongs with wet ground in R6.
 
 200. **An instanced mesh with morph targets must be given its morph texture when it is created, not when it is first animated.** Found while measuring R3 and fixed as part of it, because it was taking whole frames down. three reads `morphTargetInfluences` off any object whose geometry carries morph targets and whose `morphTexture` is null; an `InstancedMesh` has no such array, so the render loop throws. `setMorphAt` is what creates the texture, and the frame loop in `contact-model-mesh.tsx` only reached it for a class that had a visible instance that frame — so an empty flock, or a class that does not beat its wings, threw on every draw. The fix is one call in the mesh's ref callback rather than in `useFrame`: the EO picture renders from a frame callback of its own and can get in before the model's, so doing it at mount is the only placement that is always early enough. Symptom while it was live: `TypeError: Cannot read properties of undefined (reading 'length')` from `WebGLMorphtargets.update`, followed by `GL_INVALID_OPERATION: Feedback loop formed between Framebuffer and active Texture` as the EO render target was left bound, and a terrain that never faded in because the frame died before it. It was latent before this step and surfaced because the material set adds about three seconds of decoding, which changed which frame drew first.
+
+## 2026-12-08 — Realism R4a: trees generated, not downloaded
+
+**201. Tree models come from EZ-Tree run headless at build time.** The realism
+plan's own risk table says "generate first; buy or scan nothing", and a scanned
+tree solves the wrong problem: one photoreal oak repeated 50,000 times reads worse
+than nine tuned species that change with altitude and land use. EZ-Tree (MIT) runs
+in Node behind a fifteen-line DOM shim — three's `ImageLoader` wants a `document`
+and `GLTFExporter` reads its Blob through a `FileReader` — so the whole library is
+a build artefact and nothing of it ships to the browser. Nine species, three
+seeded variants each, two detail levels: 34.6 MB raw becomes 8.2 MB after meshopt.
+Heights and placement niches live in `scripts/trees/species.mjs`, which also
+writes `scripts/terrain/species.json` so the Python placement pass and the models
+cannot drift apart.
+
+**202. Geometry-only GLBs; bark and leaf maps bound at runtime.** Packing textures
+into each GLB would store the same four bark sets twenty-seven times and freeze
+their resolution. Instead the GLB names every material `bark` or `leaf`, and
+`apps/web/lib/trees/tree-models.ts` binds one shared material per species. A
+sharper bark set is then one file swap with no tree regenerated. The cost is one
+pipeline flag: `gltf-transform optimize` prunes vertex attributes nothing reads, so
+a GLB with no textures loses its UVs and every leaf card samples a single texel —
+the foliage vanished completely until `scripts/assets/optimize.mjs` gained
+`--keep-attributes`.
+
+**Three mistakes worth recording, because each one failed silently:**
+- EZ-Tree names its materials `branches` and `leaves`. A check for `'leaf'` misses
+  `leaves`, so every leaf card was given the opaque bark material. The build now
+  refuses any tree whose bark or leaf triangle count is zero.
+- Leaves hang off the *last* branch level. `Pine Large` has `children[2] = 0`, so
+  asking for three levels spawned no level-3 branches and therefore no leaves at
+  all — a bare frame that still exported cleanly.
+- `leaves.size` is relative to the preset, not absolute: `Oak Large` ships 4.5 and
+  `Pine Medium` 1.435. Assigning 1.45 to both made the chinar's leaves a third of
+  their proper size and the eucalyptus nearly bare. Every species now scales the
+  preset value instead of replacing it, and the file says so at the top.

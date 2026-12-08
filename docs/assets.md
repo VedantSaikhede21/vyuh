@@ -66,3 +66,26 @@ Why not Supabase Storage, as the realism plan suggested: its free egress is abou
 To check before moving anything: Vercel's build-output size for a Git deployment (the docs found give only the CLI cap), and Vercel's "Git LFS" project setting, which must be switched on for the build to see the files.
 
 Sources: [Vercel limits](https://vercel.com/docs/limits), [Supabase pricing](https://supabase.com/docs/pricing), [Supabase bandwidth and storage egress](https://supabase.com/docs/guides/storage/serving/bandwidth.md), [GitHub Git LFS billing](https://docs.github.com/en/billing/concepts/product-billing/git-lfs).
+
+## Trees
+
+Generated at build time by `node scripts/trees/build.mjs`, never downloaded as a
+model. Nine species × three seeded variants, each GLB holding both detail levels;
+geometry only, with the bark and leaf maps bound at runtime from `tex/`. Raw
+exports land in `scripts/trees/raw/` and are git-ignored; rebuild them any time
+from `scripts/trees/species.mjs`. Sizes in KB. Sources and licences in
+`docs/realism-sources.md`.
+
+| Asset | Shipped as | Source | Licence | Shipped |
+| ----- | ---------- | ------ | ------- | ------- |
+| Tree models, 27 files | `models/trees/<species>_v<n>.glb` | generated with EZ-Tree 1.1.0 | MIT (generator); models ours | 8,200 total |
+| Species index | `models/trees/index.json` | generated | — | 4 |
+| Bark maps, 4 sets × 4 | `models/trees/tex/<type>_{color,normal,roughness,ao}_1k.jpg` | Poly Haven (oak, willow), texturecan (birch, pine), via EZ-Tree | CC0 / free commercial | 2,100 total |
+| Leaf atlases, 4 | `models/trees/tex/<type>_color.png` | EZ-Tree | MIT | 865 total |
+
+Per-tree cost, level 0 → level 1: deodar 35.9k → 4.1k triangles, fir 42.2k → 4.7k,
+chinar 41.8k → 4.4k, shisham 21.6k → 2.1k, poplar 16.2k → 1.4k, bluepine 15.0k →
+5.0k, neem 13.5k → 1.4k, eucalyptus 10.1k → 0.8k, birch 3.1k → 0.4k. Level 1 drops
+a branch level, coarsens the rings and halves the leaf cards at a larger size: a
+mesh simplifier cannot be used, because it welds the alpha-tested leaf cards into
+rubbish.

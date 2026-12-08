@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "niches": [
+    "forest",
+    "treeline",
+    "valley",
+    "fieldEdge",
+    "waterway",
+    "roadside",
+    "village",
+    "street"
+  ],
+  "species": [
+    {
+      "id": "deodar",
+      "heightM": [
+        25,
+        45
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 3,
+          "valley": 1
+        }
+      }
+    },
+    {
+      "id": "bluepine",
+      "heightM": [
+        25,
+        40
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 3,
+          "treeline": 1
+        }
+      }
+    },
+    {
+      "id": "fir",
+      "heightM": [
+        35,
+        55
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "forest": 2,
+          "treeline": 3
+        }
+      }
+    },
+    {
+      "id": "birch",
+      "heightM": [
+        6,
+        12
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "treeline": 4
+        }
+      }
+    },
+    {
+      "id": "poplar",
+      "heightM": [
+        20,
+        35
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "valley": 3
+        },
+        "PUNJAB_PLAINS": {
+          "fieldEdge": 3,
+          "waterway": 3,
+          "roadside": 2
+        }
+      }
+    },
+    {
+      "id": "chinar",
+      "heightM": [
+        15,
+        30
+      ],
+      "where": {
+        "JK_MOUNTAIN": {
+          "valley": 4
+        }
+      }
+    },
+    {
+      "id": "eucalyptus",
+      "heightM": [
+        20,
+        35
+      ],
+      "where": {
+        "PUNJAB_PLAINS": {
+          "fieldEdge": 2,
+          "roadside": 3,
+          "waterway": 1
+        }
+      }
+    },
+    {
+      "id": "shisham",
+      "heightM": [
+        8,
+        20
+      ],
+      "where": {
+        "PUNJAB_PLAINS": {
+          "village": 4,
+          "roadside": 1,
+          "fieldEdge": 1
+        },
+        "URBAN_GENERIC": {
+          "street": 1
+        }
+      }
+    },
+    {
+      "id": "neem",
+      "heightM": [
+        8,
+        18
+      ],
+      "where": {
+        "URBAN_GENERIC": {
+          "street": 4,
+          "village": 2
+        },
+        "PUNJAB_PLAINS": {
+          "village": 2
+        }
+      }
+    }
+  ]
+}

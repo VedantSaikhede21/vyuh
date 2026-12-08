@@ -9,3 +9,5 @@ packages/shared/schema
 apps/web/public/terrain
 graphify-out
 apps/web/public/signatures
+apps/web/public/models/trees
+scripts/terrain/species.json

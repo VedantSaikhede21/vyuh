@@ -166,6 +166,9 @@ importers:
 
   .:
     devDependencies:
+      '@dgreenheck/ez-tree':
+        specifier: 1.1.0
+        version: 1.1.0(three@0.186.1)
       '@eslint/js':
         specifier: ~9.39.5
         version: 9.39.5
@@ -181,6 +184,9 @@ importers:
       prettier:
         specifier: ^3.9.10
         version: 3.9.10
+      three:
+        specifier: 0.186.1
+        version: 0.186.1
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -389,6 +395,11 @@ packages:
   '@babel/types@7.29.8':
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
+
+  '@dgreenheck/ez-tree@1.1.0':
+    resolution: {integrity: sha512-6pvS6hD6B6h00dm0SnkgYeT4ABU5Y1Z9M44p1tXiV5C0eKrQy2sKECXshoaUv0qAOqYVL68w/PwadUxDFDiHUg==}
+    peerDependencies:
+      three: '>=0.167'
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -3303,6 +3314,10 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
+
+  '@dgreenheck/ez-tree@1.1.0(three@0.186.1)':
+    dependencies:
+      three: 0.186.1
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 

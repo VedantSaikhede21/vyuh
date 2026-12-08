@@ -1,7 +1,8 @@
 // Rendering-asset pipeline (realism plan R0): any glTF / GLB → one GLB with meshopt
 // geometry and KTX2 (Basis Universal) textures, ready for apps/web/lib/assets.
 //
-//   node scripts/assets/optimize.mjs <input.gltf|glb> <output.glb> [--texture-size 1024] [--no-simplify]
+//   node scripts/assets/optimize.mjs <input.gltf|glb> <output.glb> [--texture-size 1024]
+//       [--no-simplify] [--keep-attributes]
 //
 // Runs the pinned gltf-transform CLI through npx (as scripts/models/build.mjs does,
 // decision 175). KTX2 needs Khronos KTX-Software's `ktx` CLI (4.3 or later) on this
@@ -20,7 +21,8 @@ const KTX_DIRS = ['C:\\Program Files\\KTX-Software\\bin', '/usr/local/bin', '/op
 function usage(msg) {
   if (msg) console.error(msg);
   console.error(
-    'usage: node scripts/assets/optimize.mjs <input> <output.glb> [--texture-size N] [--no-simplify]',
+    'usage: node scripts/assets/optimize.mjs <input> <output.glb> [--texture-size N]' +
+      ' [--no-simplify] [--keep-attributes]',
   );
   process.exit(2);
 }
@@ -37,6 +39,11 @@ const textureSize = sizeAt >= 0 ? Number(args[sizeAt + 1]) : 2048;
 if (!Number.isInteger(textureSize) || textureSize < 16)
   usage('--texture-size must be an integer ≥ 16');
 const simplify = !args.includes('--no-simplify');
+// Vertex attributes are pruned when nothing reads them, which strips the UVs
+// from a model whose textures are bound at runtime rather than packed in the
+// GLB (the trees, realism plan R4). Without UVs every leaf card samples one
+// texel and the foliage disappears.
+const keepAttributes = args.includes('--keep-attributes');
 
 const env = { ...process.env };
 env.PATH = [...KTX_DIRS.filter((d) => fs.existsSync(d)), env.PATH ?? ''].join(path.delimiter);
@@ -65,6 +72,7 @@ execFileSync(
     String(textureSize),
     '--simplify',
     String(simplify),
+    ...(keepAttributes ? ['--prune-attributes', 'false'] : []),
   ],
   { env, stdio: ['ignore', 'inherit', 'inherit'], shell: true },
 );
