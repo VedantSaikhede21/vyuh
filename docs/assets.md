@@ -27,6 +27,18 @@ Sizes in KB (1 KB = 1,024 bytes). Original = the raw download's geometry and tex
 | Friendly helicopter                                      | `models/heli.glb`                                      | [Bell Huey helicopter](https://sketchfab.com/3d-models/bell-huey-helicopter-755d8518a06e41b19752c1b54c0da588)                      | Duane's Mind              | CC BY 4.0 | 1,007    | 63      |
 | Birds                                                    | `models/bird.glb`                                      | [Crow Ascend](https://sketchfab.com/3d-models/crow-ascend-e2e6d407b18547d2a9ed37a1707042e1)                                        | Lahcen.el                 | CC BY 4.0 | 240      | 117     |
 
+## Terrain textures
+
+Built, not downloaded as-is: `scripts/terrain/build_display.py`, `gen_ground.py` and
+`build_materials.py` write these. Sizes in KB. Sources and licences in
+`docs/realism-sources.md`; each preset repeats its own attribution in `meta.json`.
+
+| Asset | Shipped as | Source | Licence | Shipped |
+| ----- | ---------- | ------ | ------- | ------- |
+| Land-cover classes, per preset | `terrain/<PRESET>/classes.png` | ESA WorldCover 10 m 2021 v200 | CC BY 4.0 | ~90 each |
+| Metre-scale ground structure | `terrain/_detail/ground.png` | generated (`gen_ground.py`) | none (ours) | 817 |
+| Per-class ground materials, 7 layers | `terrain/_materials/<slug>_c.jpg`, `_s.png` | ambientCG (Ground106, Grass004, Ground078, Rock030, Concrete034, Snow006, Ground103) | CC0 1.0 | 19,700 total |
+
 ## Rendering packages
 
 Pre-approved in `docs/plans/realism-plan.md` §7; each licence is checked at install and listed here.

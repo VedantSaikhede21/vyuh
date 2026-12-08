@@ -22,7 +22,34 @@ Every data source, model, asset and incident inspiration used in VYUH is listed 
 - **Sentinel-2 Level-2A**, collection `sentinel-2-c1-l2a` from the public Earth Search STAC catalogue (Element 84, data on AWS open data). Bands B02, B03, B04, B08, B11 and SCL, reprojected onto each preset's AEQD grid at 1536² (9.1 m/px). Per-pixel median after masking cloud and cloud shadow by SCL; pixels with no strict sample (steep terrain shadow is often classed as cloud shadow) fall back to the non-cloud samples. One fixed display curve for all presets (highlight shoulder, gamma, mild saturation), recorded in each `meta.json` with scene ids and dates.
 - **Licence:** Copernicus Sentinel data legal notice: free, full and open; modification allowed; attribution required. Credit: "Contains modified Copernicus Sentinel data <years>, processed by VYUH". Shown in `meta.json` `attribution`, on the tactical and briefing views, on the Sources page.
 - **Season per preset:** JK_MOUNTAIN Aug–Oct (snow-free valleys), PUNJAB_PLAINS Feb–Mar (green wheat), URBAN_GENERIC Oct–Nov (dry). Representative: not current imagery and not an intelligence product.
-- **Terrain relief and detail noise** (`ao.png`, `_detail/detail.png`) are computed by `scripts/terrain/build_display.py` from our own heightmap and a seeded generator; no third-party asset. The plan's CC0 detail textures were not needed.
+- **Terrain relief** (`ao.png`) and the **metre-scale ground structure** (`_detail/ground.png`) are
+  computed by `scripts/terrain/build_display.py` and `scripts/terrain/gen_ground.py` from our own
+  heightmap and a seeded generator; no third-party asset (decision 195).
+
+### Land cover (display only, realism R3 redo)
+
+- **ESA WorldCover 2021 v200**, 10 m global land cover, public cloud-optimised GeoTIFFs on AWS
+  (`esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/`), tiles named by their 3° south-west
+  corner. Sampled by `build_display.py` at 4x the output grid and averaged, so each texel of
+  `classes.png` is the fraction of that cell in each class rather than a hard label: R tree cover
+  (10), G cropland (40), B built-up (50), A grassland, shrubland, moss, lichen and herbaceous
+  wetland (20, 30, 90, 95, 100). Classes 60 bare, 70 snow and 80 water carry no channel and are
+  recovered from the remainder together with our own Sentinel read (decision 197).
+- **Licence:** CC BY 4.0. Credit: "ESA WorldCover 10 m 2021 v200, (c) ESA WorldCover project 2021 /
+  Contains modified Copernicus Sentinel data 2021, processed by ESA WorldCover consortium".
+  Recorded in each preset's `meta.json` `attribution`. DOI 10.5281/zenodo.7254221.
+  Product page: https://esa-worldcover.org/
+
+### Ground materials (display only, realism R3 redo)
+
+- **ambientCG**, CC0 1.0 Universal (public domain; attribution not required, given anyway):
+  Ground106 worked field earth, Grass004 mixed turf, Ground078 needle and leaf litter, Rock030
+  bedded grey rock, Concrete034 worn concrete, Snow006 settled snow, Ground103 dry pale earth.
+  Downloaded as 2K-JPG sets by `scripts/terrain/build_materials.py`, which keeps only the colour,
+  the OpenGL normal and the roughness, and ships them at 1024 per layer over a 32 m tile
+  (decision 198). Licence terms: https://docs.ambientcg.com/license/
+- **Representative, not surveyed.** These are photographs of ground somewhere, chosen to look like
+  the class they stand for. Nothing in the sim reads them; they change the picture only.
 - **Manual review:** each composite is viewed at build time for visible installations; presets were already vetted against OSM (SPEC §14).
 
 ## Sun, weather

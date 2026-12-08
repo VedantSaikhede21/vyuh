@@ -1,0 +1,50 @@
+{
+  "tileM": 32.0,
+  "px": 1024,
+  "layers": [
+    {
+      "layer": 0,
+      "slug": "crop",
+      "asset": "Ground106",
+      "note": "worked field earth with sparse growth between rows"
+    },
+    {
+      "layer": 1,
+      "slug": "grass",
+      "asset": "Grass004",
+      "note": "mixed turf, not a lawn"
+    },
+    {
+      "layer": 2,
+      "slug": "forest",
+      "asset": "Ground078",
+      "note": "needle and leaf litter under conifers"
+    },
+    {
+      "layer": 3,
+      "slug": "rock",
+      "asset": "Rock030",
+      "note": "bedded grey rock, for J&K faces and scree"
+    },
+    {
+      "layer": 4,
+      "slug": "built",
+      "asset": "Concrete034",
+      "note": "worn concrete and hard standing"
+    },
+    {
+      "layer": 5,
+      "slug": "snow",
+      "asset": "Snow006",
+      "note": "settled snow"
+    },
+    {
+      "layer": 6,
+      "slug": "bare",
+      "asset": "Ground103",
+      "note": "dry pale earth, stubble and fallow"
+    }
+  ],
+  "source": "ambientCG, CC0 1.0 Universal (https://docs.ambientcg.com/license/)",
+  "files": "<slug>_c.jpg = colour; <slug>_s.png = R,G normal XY (OpenGL), B roughness"
+}

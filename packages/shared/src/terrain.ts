@@ -20,6 +20,11 @@ export const TerrainPresetFiles = named(
     albedo: z.string().min(1).optional(),
     /** Display only: land cover, north up. R water, G vegetation, B bare, A snow. */
     cover: z.string().min(1).optional(),
+    /**
+     * Display only, north up: ESA WorldCover classes as fractions of the cell.
+     * R tree, G cropland, B built-up, A grass and other herbaceous.
+     */
+    classes: z.string().min(1).optional(),
     /** Display only, north up: R sky view, G curvature. */
     ao: z.string().min(1).optional(),
     /** Display only: tree positions (see the vegetation loader). */

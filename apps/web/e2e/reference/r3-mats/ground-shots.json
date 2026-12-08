@@ -1,0 +1,38 @@
+{
+  "step": "r3-mats",
+  "takenAt": "2026-12-07T18:22:22.304Z",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "extra": null,
+  "shots": [
+    {
+      "id": "g1",
+      "name": "punjab-crop-600m",
+      "query": "s=S15&t=70&defend=0&aim=165,-6&fov=12"
+    },
+    {
+      "id": "g2",
+      "name": "punjab-crop-near",
+      "query": "s=S15&t=70&defend=0&aim=165,-24&fov=20"
+    },
+    {
+      "id": "g3",
+      "name": "jk-slope-1500m",
+      "query": "s=S05&t=70&aim=95,-2&fov=12"
+    },
+    {
+      "id": "g4",
+      "name": "jk-ground-near",
+      "query": "s=S05&t=70&aim=95,-22&fov=20"
+    },
+    {
+      "id": "g5",
+      "name": "jk-rock-face",
+      "query": "s=S05&t=70&aim=20,8&fov=14"
+    },
+    {
+      "id": "g6",
+      "name": "punjab-low-sun",
+      "query": "s=S15&t=70&defend=0&hour=17:05&aim=250,-8&fov=16"
+    }
+  ]
+}

@@ -5414,6 +5414,10 @@
           "type": "string",
           "minLength": 1
         },
+        "classes": {
+          "type": "string",
+          "minLength": 1
+        },
         "ao": {
           "type": "string",
           "minLength": 1

@@ -1169,6 +1169,7 @@ class TerrainPresetFiles(BaseModel):
     buildings: Annotated[str, Field(min_length=1)]
     albedo: Annotated[str | None, Field(min_length=1)] = None
     cover: Annotated[str | None, Field(min_length=1)] = None
+    classes: Annotated[str | None, Field(min_length=1)] = None
     ao: Annotated[str | None, Field(min_length=1)] = None
     vegetation: Annotated[str | None, Field(min_length=1)] = None
 

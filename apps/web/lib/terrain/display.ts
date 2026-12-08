@@ -13,6 +13,7 @@ import {
   TextureLoader,
 } from 'three';
 import { presetFileUrl } from './load-world';
+import { groundMaterials, type GroundMaterials } from './ground-materials';
 import { normalBytes } from './normals';
 
 // Display-only terrain textures (terrain plan T1, T2). They stream in after the
@@ -25,7 +26,11 @@ export interface TerrainTextures {
   ground: Texture | null;
   albedo: Texture | null;
   cover: Texture | null;
+  /** WorldCover fractions: R tree, G cropland, B built-up, A grass. */
+  classes: Texture | null;
   ao: Texture | null;
+  /** Photographed per-class materials, or null if they could not be loaded. */
+  materials: GroundMaterials | null;
 }
 
 const GROUND_URL = '/terrain/_detail/ground.png';
@@ -77,8 +82,10 @@ export function terrainTextures(
     load(GROUND_URL),
     meta ? presetTexture(meta, meta.files.albedo) : Promise.resolve(null),
     meta ? presetTexture(meta, meta.files.cover) : Promise.resolve(null),
+    meta ? presetTexture(meta, meta.files.classes) : Promise.resolve(null),
     meta ? presetTexture(meta, meta.files.ao) : Promise.resolve(null),
-  ]).then(([ground, albedo, cover, ao]) => {
+    groundMaterials(),
+  ]).then(([ground, albedo, cover, classes, ao, materials]) => {
     if (ground) {
       ground.wrapS = RepeatWrapping;
       ground.wrapT = RepeatWrapping;
@@ -87,7 +94,10 @@ export function terrainTextures(
       ground.anisotropy = 16;
     }
     if (albedo) albedo.colorSpace = SRGBColorSpace;
-    return { normal: makeNormal(map), ground, albedo, cover, ao };
+    // Class fractions are numbers, not a picture: no colour conversion, and
+    // mipmapping them is right -- the average of a neighbourhood's fractions is
+    // that neighbourhood's fraction.
+    return { normal: makeNormal(map), ground, albedo, cover, classes, ao, materials };
   });
   cache.set(map, job);
   return job;

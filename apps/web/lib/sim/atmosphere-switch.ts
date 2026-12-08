@@ -75,6 +75,47 @@ export function cloudsEnabled(): boolean {
 }
 
 /**
+ * Dev comparison parameter `?mats=0`: no photographed per-class ground materials
+ * and no per-class roughness, so the step's look and its cost can both be judged
+ * against the same build (realism plan R3 redo). The FPS spec also sets
+ * localStorage `vyuh.mats` = `0`.
+ */
+export const MATERIALS_STORAGE_KEY = 'vyuh.mats';
+
+export function groundMaterialsEnabled(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('mats');
+    if (param !== null) return param !== '0';
+    return window.localStorage.getItem(MATERIALS_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Dev parameter `?gdbg=N`: draw one of the terrain shader's own fields instead
+ * of the ground, so a land-cover weight or a material sample can be measured in
+ * the real scene rather than argued about. It is a uniform, not a `#define`, so
+ * every view is the same compiled program and switching between them is a page
+ * load rather than a rebuild. 0 is the ordinary terrain.
+ *
+ *   1 class weights, R crop G grass B rock and bare
+ *   2 material layers, R first/6 G second/6 B blend
+ *   3 material colour sample      4 that layer's mean colour
+ *   5 colour ratio (1 = no change, scaled by a third)
+ *   6 roughness                   7 R detail fade G material fade B water
+ *   8 generated structure, as height
+ */
+export function terrainDebug(): number {
+  try {
+    const v = Number(new URLSearchParams(window.location.search).get('gdbg'));
+    return Number.isFinite(v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Track symbols, zones and site rings keep their exact token colours under the
  * new tone curve (step 3); the old look leaves them tone-mapped as it always did.
  */

@@ -51,6 +51,25 @@ const GLIDE: Partial<Record<ContactClass, { flapS: number; glideS: number }>> = 
 
 const UP = new Vector3(0, 1, 0);
 
+/**
+ * Give an instanced mesh its morph texture the moment it exists, and never later:
+ * three reads `morphTargetInfluences` off any object whose geometry has morph
+ * targets and whose morph texture is null, an InstancedMesh has no such array,
+ * and the render loop throws. `setMorphAt` is what creates the texture, and the
+ * frame loop only reaches it for a class that has a visible instance this frame
+ * -- so an empty flock, or a class that does not beat its wings, took the frame
+ * down with it. Doing it in the ref callback rather than in `useFrame` matters:
+ * the EO picture renders from a frame callback of its own and can get in first.
+ *
+ * Harmless on a geometry with no morph targets, which is every drone.
+ */
+function ensureMorphTexture(mesh: InstancedMesh | null): void {
+  if (!mesh || mesh.morphTexture || mesh.geometry.morphAttributes.position === undefined) return;
+  const driver = new Mesh(mesh.geometry);
+  driver.updateMorphTargets();
+  mesh.setMorphAt(0, driver);
+}
+
 export function useContactModel(id: ModelId): PreparedModel {
   const gltf = useGLTF(modelUrl(id), false, false);
   const prepared = useMemo(
@@ -225,7 +244,10 @@ export function ClassModelMesh({
   return (
     <>
       <instancedMesh
-        ref={body}
+        ref={(m) => {
+          body.current = m;
+          ensureMorphTexture(m);
+        }}
         args={[model.body.geometry, model.body.materials, count]}
         frustumCulled={false}
       />
@@ -234,6 +256,7 @@ export function ClassModelMesh({
           key={j}
           ref={(m) => {
             spinners.current[j] = m;
+            ensureMorphTexture(m);
           }}
           args={[sp.geometry, sp.materials, count]}
           frustumCulled={false}
@@ -241,7 +264,10 @@ export function ClassModelMesh({
       ))}
       {model.discs.length > 0 && (
         <instancedMesh
-          ref={discs}
+          ref={(m) => {
+            discs.current = m;
+            ensureMorphTexture(m);
+          }}
           args={[disc.geometry, disc.day, count * model.discs.length]}
           frustumCulled={false}
           renderOrder={1}

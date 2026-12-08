@@ -3,6 +3,7 @@
 Never touches heightmap.u16, buildings.geojson or meta.revision, so sim results and
 recorded sessions stay valid. Adds to <out>/<NAME>/:
   albedo.jpg   Sentinel-2 L2A median composite on the preset's AEQD grid, north up
+  classes.png  ESA WorldCover fractions, north up: R tree, G cropland, B built-up, A grass
   cover.png    land cover, north up: R water, G vegetation density, B bare ground, A snow
   ao.png       north up: R sky-view (ambient occlusion), G curvature (0.5 = flat)
   vegetation.bin  conifers placed from the land cover (--trees), see write_vegetation_bin
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import urllib.request
 from collections.abc import Sequence
@@ -64,6 +66,27 @@ TREE_MAX_ELEV_M = 3450.0
 TREE_MIN_COVER = 150
 TREE_CAP = 50_000
 TREE_RECORD = np.dtype([("x", "<u2"), ("z", "<u2"), ("kind", "u1"), ("scale", "u1")])
+# ESA WorldCover 2021 v200: 10 m global land cover, CC BY 4.0, public COGs on AWS in
+# 3-degree tiles named by their south-west corner (realism plan R3, decision 197).
+WORLDCOVER_URL = (
+    "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/"
+    "ESA_WorldCover_10m_2021_v200_{tile}_Map.tif"
+)
+#: Class value -> the channel of classes.png it lands in. Classes left out
+#: (wetland, mangrove, moss) do not occur on our presets in any quantity and fall
+#: into grass, which is what they look like from the air.
+WORLDCOVER_CHANNELS: dict[str, tuple[int, ...]] = {
+    "tree": (10,),
+    "crop": (40,),
+    "built": (50,),
+    "grass": (20, 30, 90, 95, 100),
+}
+#: The WorldCover grid is 10 m and ours is about 27 m, so each of our cells is read
+#: at four times our resolution and the class masks are averaged down. A cell then
+#: carries the *fraction* of each class inside it, not a single winning label, which
+#: is what a blend weight wants.
+WORLDCOVER_OVERSAMPLE = 4
+
 GDAL_ENV = {
     "AWS_NO_SIGN_REQUEST": "YES",
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
@@ -149,6 +172,33 @@ def read_band(href: str, grid: Grid, px: int, nearest: bool = False) -> np.ndarr
         ) as vrt,
     ):
         return vrt.read(1)
+
+
+def worldcover_tile(lat: float, lon: float) -> str:
+    """The 3-degree tile holding a point, as WorldCover names its files."""
+    la = math.floor(lat / 3) * 3
+    lo = math.floor(lon / 3) * 3
+    return f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
+
+
+def worldcover_classes(grid: Grid, px: int, url: str | None = None) -> np.ndarray:
+    """Per-class cover fractions on the preset grid, north up, as RGBA uint8.
+
+    R tree cover, G cropland, B built-up, A grass and shrub. Water, bare ground
+    and snow stay in cover.png, which is derived from the same imagery as the
+    colour and so lines up with it exactly.
+    """
+    href = url or WORLDCOVER_URL.format(tile=worldcover_tile(grid.lat, grid.lon))
+    fine = read_band(f"/vsicurl/{href}", grid, px * WORLDCOVER_OVERSAMPLE, nearest=True)
+    out = np.zeros((px, px, 4), dtype="float32")
+    for i, name in enumerate(("tree", "crop", "built", "grass")):
+        mask = np.isin(fine, WORLDCOVER_CHANNELS[name]).astype("float32")
+        # Box-average each one-hot mask down to our grid: the mean of a 0/1 mask
+        # over a block is the fraction of that block covered by the class.
+        out[..., i] = mask.reshape(px, WORLDCOVER_OVERSAMPLE, px, WORLDCOVER_OVERSAMPLE).mean(
+            axis=(1, 3)
+        )
+    return (np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype("uint8")
 
 
 def to_reflectance(raw: np.ndarray) -> np.ndarray:
@@ -420,7 +470,12 @@ def display_hash(folder: Path, names: Sequence[str]) -> str:
     return digest.hexdigest()[:10]
 
 
-def update_meta(folder: Path, imagery: dict[str, Any] | None, trees: bool = False) -> None:
+def update_meta(
+    folder: Path,
+    imagery: dict[str, Any] | None,
+    trees: bool = False,
+    classes: bool = False,
+) -> None:
     meta_path = folder / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     files = meta["files"]
@@ -432,9 +487,18 @@ def update_meta(folder: Path, imagery: dict[str, Any] | None, trees: bool = Fals
         meta["attribution"] = [line for line in meta["attribution"] if "Sentinel" not in line] + [
             imagery["credit"]
         ]
+    if classes:
+        files["classes"] = "classes.png"
+        credit = (
+            "Land cover: ESA WorldCover 10 m 2021 v200, "
+            "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data "
+            "2021, processed by ESA WorldCover consortium, CC BY 4.0"
+        )
+        if credit not in meta["attribution"]:
+            meta["attribution"] = [*meta["attribution"], credit]
     if trees:
         files["vegetation"] = "vegetation.bin"
-    display = [files[k] for k in ("ao", "albedo", "cover", "vegetation") if k in files]
+    display = [files[k] for k in ("ao", "albedo", "cover", "classes", "vegetation") if k in files]
     meta["displayHash"] = display_hash(folder, display)
     meta_path.write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
@@ -455,6 +519,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     p.add_argument("--imagery-px", type=int, default=1536)
     p.add_argument("--stac-url", default=STAC_URL)
     p.add_argument("--no-imagery", action="store_true", help="relief files only")
+    p.add_argument("--no-worldcover", action="store_true", help="skip classes.png")
+    p.add_argument("--worldcover-url", default=None, help="override the WorldCover COG URL")
     p.add_argument("--trees", action="store_true", help="place vegetation.bin from cover.png")
     p.add_argument("--seed", type=int, default=1, help="tree placement seed")
     return p.parse_args(argv)
@@ -474,6 +540,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw = (folder / meta["files"]["heightmap"]).read_bytes()
     heights = decode_heights(raw, meta["resolution"], meta["relMinM"], meta["relMaxM"])
     write_png(folder / "ao.png", ao_channels(heights, grid.step))
+    classes = not args.no_worldcover
+    if classes:
+        write_png(
+            folder / "classes.png",
+            worldcover_classes(grid, meta["resolution"], args.worldcover_url),
+        )
+        print(f"{args.name}: land cover from ESA WorldCover")
     imagery = None
     if not args.no_imagery:
         years = [int(y) for y in args.years.split(",")]
@@ -486,7 +559,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         trees = place_vegetation(heights, meta["originElevM"], meta["sizeM"], density, args.seed)
         write_vegetation_bin(folder / "vegetation.bin", trees)
         print(f"{args.name}: {trees.size} trees")
-    update_meta(folder, imagery, args.trees)
+    update_meta(folder, imagery, args.trees, classes)
     return 0
 
 
