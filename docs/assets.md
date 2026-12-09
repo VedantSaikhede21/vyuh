@@ -98,3 +98,12 @@ rubbish. Each GLB holds both levels as four nodes — `bark_lod0`, `leaf_lod0`,
 `bark_lod1`, `leaf_lod1` — which is why the build passes `--no-join`: the
 optimizer's join step welds every primitive sharing a material, so without it the
 two levels come out as one mesh and both are drawn at once.
+
+Drawing them needs one runtime package, listed here because it ships to the
+browser: **`@three.ez/instanced-mesh` 0.3.16** (MIT), with its single dependency
+**`bvh.js` 0.0.13** (MIT) — instanced meshes with a BVH for per-instance frustum
+culling and per-instance detail levels, neither of which three's own
+`InstancedMesh` has. Import `InstancedMesh2` from `lib/trees/instanced-mesh.ts`,
+never straight from the package: the module repairs one of the library's global
+rewrites of three's shader chunks, which otherwise breaks every morph-target
+instanced mesh in the app (decision 204).

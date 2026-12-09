@@ -19,8 +19,8 @@ const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 /** Extra query appended to every shot, e.g. REF_EXTRA="tm=agx" or "atmos=0" (step comparisons). */
 const EXTRA = process.env.REF_EXTRA ? `&${process.env.REF_EXTRA}` : '';
 const HERE = import.meta.dirname;
-/** Terrain textures fade in over 0.4 s; the shadow bake and trees take a few seconds. */
-const SETTLE_MS = 5000;
+/** Terrain fades in over 0.4 s; the nine tree models are 8 MB of GLB to fetch and decode. */
+const SETTLE_MS = 9000;
 const HIDE_DEV = 'nextjs-portal { display: none !important; }';
 
 interface Shot {

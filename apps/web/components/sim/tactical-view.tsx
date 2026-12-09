@@ -49,7 +49,7 @@ export function TacticalScene({
       <Environment env={env} variant="tactical" site={site} />
       <TerrainMesh world={runtime.world} look={look} quality={quality} edgeFade encoded />
       <BuildingsMesh index={runtime.world.buildings} roofStyle={roofStyleOf(runtime.world)} />
-      <VegetationMesh world={runtime.world} viewM={QUALITY_FEATURES[quality].treeViewM} />
+      <VegetationMesh world={runtime.world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
       <SiteMarkers />
       <ZoneMarkers />
       <Drones />

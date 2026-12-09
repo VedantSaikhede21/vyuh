@@ -124,7 +124,7 @@ export function MissionScene({
         <Environment env={env} variant="tactical" site={site} />
         <TerrainMesh world={world} look={look} quality={quality} edgeFade encoded />
         <BuildingsMesh index={world.buildings} roofStyle={roofStyleOf(world)} />
-        <VegetationMesh world={world} viewM={QUALITY_FEATURES[quality].treeViewM} />
+        <VegetationMesh world={world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
         <SiteMarkers />
         <ZoneMarkers />
         {children}

@@ -286,7 +286,7 @@ export function EoScene() {
           <Environment env={env} variant="eo" ir={mode === 'IR'} site={site} />
           <TerrainMesh world={rt.world} look={look} quality={quality} encoded={false} />
           <BuildingsMesh index={rt.world.buildings} roofStyle={roofStyleOf(rt.world)} />
-          <VegetationMesh world={rt.world} viewM={QUALITY_FEATURES[quality].treeViewM} />
+          <VegetationMesh world={rt.world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
           <Drones />
         </>,
         eoScene,

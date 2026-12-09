@@ -4,6 +4,7 @@ import {
   Color,
   type Material,
   Mesh,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   type Object3D,
   RepeatWrapping,
@@ -11,6 +12,11 @@ import {
   type Texture,
   TextureLoader,
 } from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { withAtmosphereFog } from '@/lib/sim/atmosphere-fog';
+import { IR } from '@/lib/theme/scene-colours';
+import { withTreeShader } from './tree-shader';
 
 // Tree models and their materials (realism plan R4).
 //
@@ -133,4 +139,140 @@ export function keepLod(root: Object3D, lod: 0 | 1): number {
   if (!keep.length) return 0;
   root.children = [...keep];
   return keep.length;
+}
+
+// --- the sim's own copies (realism plan R4b) -------------------------------
+//
+// The materials above are the plain ones, used by the /dev/trees gallery. The
+// scene needs its own: the atmosphere's fog chunk and the wind patch are added
+// by mutating `onBeforeCompile`, and the instancing library does the same when a
+// material is bound to an InstancedMesh2, so sharing one material object between
+// an instanced tree and a plain one would have them fighting over the program.
+// Cloning keeps the textures shared, which is where the memory is.
+
+export interface TreeSceneMaterials {
+  readonly bark: MeshStandardMaterial;
+  readonly leaf: MeshStandardMaterial;
+  /** Flat material for the far proxy: no maps, the species' leaf tint. */
+  readonly proxy: MeshLambertMaterial;
+  /** Thermal stand-in, swapped in by the IR pass (lib/sim/ir-materials.ts). */
+  readonly ir: MeshLambertMaterial;
+}
+
+const sceneMaterials = new Map<string, TreeSceneMaterials>();
+
+export function treeSceneMaterials(speciesId: string, look: TreeLook): TreeSceneMaterials {
+  let set = sceneMaterials.get(speciesId);
+  if (set) return set;
+  const plain = treeMaterials(speciesId, look);
+  const bark = withTreeShader(
+    withAtmosphereFog(plain.bark.clone(), 'ground'),
+    false,
+  ) as MeshStandardMaterial;
+  const leaf = withTreeShader(
+    withAtmosphereFog(plain.leaf.clone(), 'ground'),
+    true,
+  ) as MeshStandardMaterial;
+  // The proxy stands in for a whole tree at a few dozen pixels, so it carries
+  // the crown's colour rather than the trunk's and is lit flat. `leafTint` is a
+  // multiplier over the leaf atlas, near white for most species, so the atlas
+  // itself has to be averaged: the tint alone would paint a pale grey forest.
+  const proxy = withAtmosphereFog(
+    new MeshLambertMaterial({
+      name: `${speciesId}-proxy`,
+      color: new Color(look.leafTint),
+      flatShading: true,
+    }),
+    'ground',
+  );
+  void crownColour(look).then((c) => {
+    if (c) proxy.color.copy(c);
+  });
+  const ir = withTreeShader(
+    new MeshLambertMaterial({ name: `${speciesId}-ir`, color: IR.trees }),
+    false,
+  );
+  set = { bark, leaf, proxy, ir };
+  sceneMaterials.set(speciesId, set);
+  return set;
+}
+
+// --- loading --------------------------------------------------------------
+
+const models = new Map<string, Promise<Object3D | null>>();
+let gltfLoader: GLTFLoader | null = null;
+
+/**
+ * Load a tree GLB once, outside React's suspense.
+ *
+ * The models arrive while a run is already on screen, so suspending the view on
+ * them would blank the terrain; the caller draws nothing until they are here.
+ * The pipeline's meshopt decoder is needed, but not the KTX2 one: a tree GLB
+ * carries no textures (decision 202).
+ */
+export function loadTreeModel(file: string): Promise<Object3D | null> {
+  let job = models.get(file);
+  if (!job) {
+    gltfLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    job = gltfLoader
+      .loadAsync(`${TREES_DIR}/${file}`)
+      .then((gltf) => gltf.scene as Object3D)
+      .catch(() => null);
+    models.set(file, job);
+  }
+  return job;
+}
+
+const crowns = new Map<string, Promise<Color | null>>();
+
+/**
+ * The colour a species' crown averages to, for the far proxy.
+ *
+ * Taken from the leaf atlas itself, weighted by alpha so the empty half of a
+ * card counts for nothing, and multiplied by the species' tint. Doing it here
+ * rather than in the build script keeps the proxy honest if a leaf set is ever
+ * swapped, and costs one canvas read a species.
+ */
+export function crownColour(look: TreeLook): Promise<Color | null> {
+  const key = `${look.leaf}#${look.leafTint}`;
+  let job = crowns.get(key);
+  if (!job) {
+    job = averageOf(`${TREES_DIR}/tex/${look.leaf}_color.png`)
+      .then((c) => (c ? c.multiply(new Color(look.leafTint)) : null))
+      .catch(() => null);
+    crowns.set(key, job);
+  }
+  return job;
+}
+
+function averageOf(url: string): Promise<Color | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => resolve(null);
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return resolve(null);
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const w = data[i + 3]! / 255;
+        r += data[i]! * w;
+        g += data[i + 1]! * w;
+        b += data[i + 2]! * w;
+        a += w;
+      }
+      if (a <= 0) return resolve(null);
+      // The atlas is sRGB; the renderer works in linear light.
+      resolve(new Color().setRGB(r / a / 255, g / a / 255, b / a / 255, SRGBColorSpace));
+    };
+    img.src = url;
+  });
 }

@@ -258,11 +258,22 @@ for all three presets by `scripts/terrain/place_trees.py`. Two departures from
 species beat repeating one scan — decision 201), and two detail levels rather than
 three, because the impostor belongs with the renderer in R4b.
 
-**R4b — still to do:** `components/sim/vegetation-mesh.tsx` still draws two cones a
-tree, so none of the models are on screen yet. Needs `@three.ez/instanced-mesh`
-with per-instance level switching by size on screen, the octahedral impostor as
-level 2, wind sway from scenario wind, the leaf back-lighting term, tree shadows,
-and the first FPS measurement of the step.
+**R4b — built** (2026-12-09, decision 204): `@three.ez/instanced-mesh` with four
+levels a tree chosen per instance by **size on screen** in the camera that is
+drawing, so the EO view keeps detail roughly four times further out than the map
+view; wind sway and leaf translucency injected into the stock materials off the
+sim clock; `?trees=0`, `?trees=dbg` and `?treelod=0|1|2`. Dev-server cost at
+1920×1080 on the RTX 3050 (S15, map view and EO inset together): 323 fps without
+trees, 98 with.
+
+**R4b — still open:** the octahedral impostor as the farthest level (no
+WebGL-capable package exists; the candidates are all WebGPU-only, so this is ours
+to write) and tree shadows, which wait on R2b's cascaded shadow maps. **A mismatch
+to settle first, as this plan's last Do bullet requires:** the EO/IR sensor sits
+8 m up and the trees are 20–30 m, so on the flat presets the camera now stands
+inside a canopy and a branch crosses the frame at high zoom, while the sim's
+sensor model never reads a tree and reports the target clear. Reported, not fixed
+in the sim.
 
 **Do**
 - Make each species with EZ-Tree (MIT licence, exports GLB) from its pine, aspen, ash and oak presets, tuned to the shapes above. Three variants per species. Use Poly Haven scanned trees where a close match exists.

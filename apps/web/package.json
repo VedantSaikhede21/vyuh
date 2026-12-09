@@ -28,6 +28,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "@supabase/supabase-js": "^2.117.3",
+    "@three.ez/instanced-mesh": "^0.3.16",
     "@vyuh/shared": "workspace:*",
     "@vyuh/sim-core": "workspace:*",
     "class-variance-authority": "^0.7.1",

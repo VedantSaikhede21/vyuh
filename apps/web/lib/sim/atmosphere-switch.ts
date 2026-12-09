@@ -93,6 +93,46 @@ export function groundMaterialsEnabled(): boolean {
 }
 
 /**
+ * Dev comparison parameter `?trees=0`: no trees at all, so the step's look and
+ * its cost can both be judged against the same build (realism plan R4). The FPS
+ * spec also sets localStorage `vyuh.trees` = `0`. `?trees=dbg` draws them and
+ * logs what was built, species by species.
+ */
+export const TREES_STORAGE_KEY = 'vyuh.trees';
+
+function treesParam(): string | null {
+  try {
+    const param = new URLSearchParams(window.location.search).get('trees');
+    return param ?? window.localStorage.getItem(TREES_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function treesEnabled(): boolean {
+  return treesParam() !== '0';
+}
+
+export function treeDebug(): boolean {
+  return treesParam() === 'dbg';
+}
+
+/**
+ * Dev parameter `?treelod=0|1|2`: draw every tree at that detail level whatever
+ * its distance, so one level's look and cost can be judged on its own. Null is
+ * the ordinary by-distance choice.
+ */
+export function treeLodPin(): number | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('treelod');
+    const n = Number(v);
+    return v !== null && Number.isInteger(n) && n >= 0 && n <= 2 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Dev parameter `?gdbg=N`: draw one of the terrain shader's own fields instead
  * of the ground, so a land-cover weight or a material sample can be measured in
  * the real scene rather than argued about. It is a uniform, not a `#define`, so

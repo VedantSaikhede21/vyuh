@@ -406,3 +406,45 @@ on the cover grid first; a coordinate exactly on the north or east edge indexed
 one cell past the end, which the previous pass did too; and the village ring came
 out empty on every preset because at 18 m a cell the 26 m radius rounded to one
 cell, and a one-cell dilation minus itself is nothing.
+
+## 2026-12-09 — Realism R4b: how a hundred thousand trees are drawn
+
+**Decision 204.** One `InstancedMesh2` (`@three.ez/instanced-mesh`, MIT; its one
+dependency `bvh.js` is MIT too) per species *and* variant — twelve of them on
+PUNJAB_PLAINS, eighteen on JK_MOUNTAIN — each holding four detail levels chosen
+**per instance** by distance: the full mesh, the reduced mesh, a few-dozen-triangle
+proxy, and one zero-area triangle standing in for "beyond the draw distance",
+which the library has no other way to express. A BVH built once over the static
+instances is what makes per-instance culling affordable at this count.
+
+The thresholds are not fixed metres. They come from how tall the tree would be
+**on screen in the camera that is drawing it** (`lib/trees/tree-field.ts`): the
+reduced mesh takes over below about 150 px of tree, the proxy below 34 px. So the
+EO camera at a 6° field of view keeps full meshes out to roughly four times the
+range the 50° map view does, and neither view has to be tuned by hand. Whichever
+level renders first in a frame refreshes the thresholds, because only three knows
+the camera and the size of the target being drawn into.
+
+Sway and leaf translucency are injected into the stock materials
+(`lib/trees/tree-shader.ts`) rather than written as new ones, so trees keep the
+atmosphere's fog and the display exposure. The bend is driven by the **sim** clock
+and the scenario's wind, so a paused run holds still and a replay repeats exactly.
+
+**Two bugs worth recording.** The library rewrites several of three's shader
+chunks globally, for every material in the app; one of those rewrites replaces
+`gl_InstanceID` with its own `instanceIndex` in `morphinstance_vertex`, which
+broke every plain `InstancedMesh` with morph targets — the birds' wingbeat and the
+rotor discs stopped compiling and drew nothing. `lib/trees/instanced-mesh.ts`
+restores both forms behind `#ifdef USE_INSTANCING_INDIRECT`; import
+`InstancedMesh2` from there and never from the package. Separately, the meshes
+were first created in a `useMemo` and destroyed in an effect's cleanup: React's
+development double-mount runs the cleanup without re-running the memo, so the
+scene was left holding disposed, detached meshes and nothing drew at all while
+still paying for the geometry. They are now created in the effect and added to
+the scene by hand, which also gives the EO view's portal its own copy.
+
+Dev-server cost at 1920×1080 on the RTX 3050, S15 (map view and the EO inset
+together): 323 fps without trees, 98 with, 2.2 M extra vertices and 38 extra draws
+a frame. `?trees=0` draws the same build without them, `?trees=dbg` logs the mesh
+list and puts the objects on `window.__trees`, and `?treelod=0|1|2` pins every
+tree to one level so each level's look can be judged on its own.

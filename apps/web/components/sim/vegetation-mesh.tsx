@@ -1,167 +1,282 @@
 'use client';
 
-import type { Heightmap, World } from '@vyuh/sim-core';
-import { sampleHeight, toThree } from '@vyuh/sim-core';
-import { useEffect, useMemo, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import type { SimEnvironment, World } from '@vyuh/sim-core';
+import { useEffect, useState } from 'react';
+import type { Camera, PerspectiveCamera, WebGLRenderer } from 'three';
+import { Vector2 } from 'three';
+import { treeDebug, treeLodPin, treesEnabled } from '@/lib/sim/atmosphere-switch';
+import { useHudStore } from '@/lib/sim/store';
+import { decodeTrees, treeLodDistances, type TreeInstances } from '@/lib/trees/tree-field';
+import { farLevelGeometry, treeGeometrySet, type TreeGeometrySet } from '@/lib/trees/tree-geometry';
 import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  ConeGeometry,
-  InstancedMesh,
-  LOD,
-  Matrix4,
-  MeshLambertMaterial,
-  Object3D,
-  Quaternion,
-  Vector3,
-} from 'three';
-import { presetFileUrl } from '@/lib/terrain/load-world';
-import { withAtmosphereFog } from '@/lib/sim/atmosphere-fog';
-import { IR_MATERIALS } from '@/lib/sim/ir-materials';
-import { GROUND } from '@/lib/theme/scene-colours';
-import { CHUNKS } from './terrain-mesh';
+  loadTreeModel,
+  treeIndex,
+  treeSceneMaterials,
+  type TreeIndex,
+  type TreeSceneMaterials,
+} from '@/lib/trees/tree-models';
+import { InstancedMesh2 } from '@/lib/trees/instanced-mesh';
+import { setTreeTime, setTreeWind } from '@/lib/trees/tree-shader';
 
-// Conifers near the camera (terrain plan §9.1). Forest beyond that distance is
-// already in the satellite colour, so each terrain tile draws its trees only
-// within `viewM` (÷ zoom, so the EO view gets them around its target).
-// Display only: the sim's line of sight never reads this.
+// Trees (realism plan R4b). Nine generated species, three seeded variants each,
+// placed by scripts/terrain/place_trees.py and shipped as vegetation.bin.
+//
+// One InstancedMesh2 per species and variant, each with three detail levels
+// chosen **per instance** by distance: the full mesh, the reduced mesh, and a
+// few-dozen-triangle proxy. The thresholds come from how tall the tree is on
+// screen in the camera that is drawing, so the narrow EO camera keeps detail
+// much further out than the map view does, and the library's BVH culls the rest
+// before any of it reaches the GPU.
+//
+// Display only: the sim's line of sight reads the heightmap and the building
+// footprints and never a tree (packages/sim-core/src/world.ts), so neither the
+// species, the density nor the detail level can change a detection or a score.
 
-const RECORD_BYTES = 6;
-const TREE_HEIGHT_M = 15;
-const CONE_SIDES = 6;
-
-export interface TreeTile {
-  centre: Vector3;
-  matrices: Float32Array;
-  count: number;
+/** Species whose leaves are needles: their far proxy is a pair of cones. */
+function isConifer(leafSet: string): boolean {
+  return leafSet === 'pine';
 }
 
-/** Two stacked cones, about 24 triangles, base at y = 0, 1 unit tall. */
-export function coniferGeometry(): BufferGeometry {
-  const lower = new ConeGeometry(0.27, 0.72, CONE_SIDES, 1, true).translate(0, 0.42, 0);
-  const upper = new ConeGeometry(0.19, 0.58, CONE_SIDES, 1, true).translate(0, 0.71, 0);
-  const positions = [lower, upper].flatMap((g) => {
-    const flat = g.toNonIndexed();
-    return Array.from(flat.getAttribute('position').array);
-  });
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-  geo.computeVertexNormals();
-  return geo;
+interface SpeciesBuild {
+  readonly speciesIndex: number;
+  readonly geometry: TreeGeometrySet;
+  readonly materials: TreeSceneMaterials;
 }
 
-/** Decode vegetation.bin into per-tile instance matrices. Pure. */
-export function treeTiles(buffer: ArrayBuffer, map: Heightmap): TreeTile[] {
-  const view = new DataView(buffer);
-  const total = Math.floor(buffer.byteLength / RECORD_BYTES);
-  const half = map.sizeM / 2;
-  const tileM = map.sizeM / CHUNKS;
-  const lists: number[][] = Array.from({ length: CHUNKS * CHUNKS }, () => []);
-  for (let i = 0; i < total; i++) {
-    const at = i * RECORD_BYTES;
-    const x = (view.getUint16(at, true) / 65535) * map.sizeM - half;
-    const z = (view.getUint16(at + 2, true) / 65535) * map.sizeM - half;
-    const scale = 0.8 + (view.getUint8(at + 5) / 255) * 0.5;
-    const col = Math.min(Math.floor((x + half) / tileM), CHUNKS - 1);
-    const row = Math.min(Math.floor((z + half) / tileM), CHUNKS - 1);
-    lists[row * CHUNKS + col]!.push(x, z, scale);
-  }
-  const m = new Matrix4();
-  const q = new Quaternion();
-  const up = new Vector3(0, 1, 0);
-  const out: TreeTile[] = [];
-  lists.forEach((list, i) => {
-    if (list.length === 0) return;
-    const row = Math.floor(i / CHUNKS);
-    const col = i % CHUNKS;
-    const c = toThree({
-      x: -half + (col + 0.5) * tileM,
-      y: sampleHeight(map, -half + (col + 0.5) * tileM, -half + (row + 0.5) * tileM),
-      z: -half + (row + 0.5) * tileM,
-    });
-    const centre = new Vector3(c.x, c.y, c.z);
-    const count = list.length / 3;
-    const matrices = new Float32Array(count * 16);
-    for (let k = 0; k < count; k++) {
-      const x = list[k * 3]!;
-      const z = list[k * 3 + 1]!;
-      const s = list[k * 3 + 2]! * TREE_HEIGHT_M;
-      const p = toThree({ x, y: sampleHeight(map, x, z), z });
-      q.setFromAxisAngle(up, (x * 13.7 + z * 7.3) % 6.28);
-      m.compose(
-        new Vector3(p.x - centre.x, p.y - centre.y, p.z - centre.z),
-        q,
-        new Vector3(s, s, s),
-      );
-      m.toArray(matrices, k * 16);
-    }
-    out.push({ centre, matrices, count });
-  });
-  return out;
+interface TreeField {
+  readonly groups: TreeInstances[];
+  /** Keyed by `${speciesIndex}:${variant}`. */
+  readonly builds: Map<string, SpeciesBuild>;
+  /** Mid-range height a species, for the detail thresholds. */
+  readonly heightM: number[];
 }
 
-const cache = new WeakMap<Heightmap, Promise<TreeTile[]>>();
+const fields = new WeakMap<World, Promise<TreeField | null>>();
 
-function loadTrees(world: World): Promise<TreeTile[]> {
+async function buildField(world: World): Promise<TreeField | null> {
   const meta = world.meta;
   const file = meta?.files.vegetation;
-  if (!meta || !file) return Promise.resolve([]);
-  const cached = cache.get(world.heightmap);
-  if (cached) return cached;
+  if (!meta || !file) return null;
+  const index: TreeIndex | null = await treeIndex();
+  if (!index) return null;
+  const ids = Object.keys(index.species);
+  const heightRanges = ids.map((id) => index.species[id]!.heightM);
   const v = meta.displayHash ? `?v=${meta.displayHash}` : '';
-  const job = fetch(`${presetFileUrl(meta.name, file)}${v}`)
+  const buffer = await fetch(`/terrain/${meta.name}/${file}${v}`)
     .then((r) => (r.ok ? r.arrayBuffer() : new ArrayBuffer(0)))
-    .then((buf) => treeTiles(buf, world.heightmap))
-    .catch(() => []);
-  cache.set(world.heightmap, job);
+    .catch(() => new ArrayBuffer(0));
+  if (!buffer.byteLength) return null;
+  const groups = decodeTrees(buffer, world.heightmap, heightRanges);
+  if (!groups.length) return null;
+
+  const builds = new Map<string, SpeciesBuild>();
+  await Promise.all(
+    groups.map(async (group) => {
+      const id = ids[group.speciesIndex];
+      const species = id ? index.species[id] : undefined;
+      if (!id || !species) return;
+      const fileName = species.files[group.variant % species.files.length];
+      if (!fileName) return;
+      const scene = await loadTreeModel(fileName);
+      if (!scene) return;
+      const geometry = treeGeometrySet(scene, isConifer(species.look.leaf));
+      if (!geometry) return;
+      builds.set(`${group.speciesIndex}:${group.variant}`, {
+        speciesIndex: group.speciesIndex,
+        geometry,
+        materials: treeSceneMaterials(id, species.look),
+      });
+    }),
+  );
+  if (!builds.size) return null;
+  return {
+    groups,
+    builds,
+    heightM: heightRanges.map(([lo, hi]) => (lo + hi) / 2),
+  };
+}
+
+function field(world: World): Promise<TreeField | null> {
+  let job = fields.get(world);
+  if (!job) {
+    job = buildField(world).catch(() => null);
+    fields.set(world, job);
+  }
   return job;
 }
 
-const GEOMETRY = coniferGeometry();
-const MATERIAL = withAtmosphereFog(new MeshLambertMaterial({ flatShading: true }), 'ground');
-const SHADE_LOW = new Color(GROUND.coniferDark);
-const SHADE_HIGH = new Color(GROUND.conifer);
+/** What one species-variant draws, with the thresholds it was last set to. */
+interface TreeObject {
+  readonly mesh: InstancedMesh2;
+  readonly heightM: number;
+  /** fov, viewport height and viewM the thresholds were computed for. */
+  readonly last: { fov: number; px: number; viewM: number };
+}
 
-export function VegetationMesh({ world, viewM }: { world: World; viewM: number }) {
-  const [tiles, setTiles] = useState<TreeTile[]>([]);
+const size = new Vector2();
+
+/** Pixel height of whatever is being drawn into: a view's render target, else the canvas. */
+function targetHeightPx(renderer: WebGLRenderer): number {
+  const target = renderer.getRenderTarget();
+  if (target) return target.height;
+  renderer.getDrawingBufferSize(size);
+  return size.y;
+}
+
+function buildObjects(
+  f: TreeField,
+  renderer: WebGLRenderer,
+  viewM: number,
+): { objects: TreeObject[]; dispose: () => void } {
+  const objects: TreeObject[] = [];
+  for (const group of f.groups) {
+    const build = f.builds.get(`${group.speciesIndex}:${group.variant}`);
+    if (!build) continue;
+    const { geometry, materials } = build;
+    const mesh = new InstancedMesh2(geometry.lod0, [materials.bark, materials.leaf], {
+      capacity: group.count,
+      renderer,
+    });
+    mesh.name = `trees:${group.speciesIndex}:${group.variant}`;
+    mesh.addLOD(geometry.lod1, [materials.bark, materials.leaf], 1);
+    mesh.addLOD(geometry.proxy, materials.proxy, 2);
+    // There is no "draw nothing beyond here", so the farthest level is one
+    // zero-area triangle: the instances assigned to it cost a vertex each.
+    mesh.addLOD(farLevelGeometry(), materials.proxy, 3);
+    mesh.addInstances(group.count, (tree, i) => {
+      tree.position.set(
+        group.position[i * 3]!,
+        group.position[i * 3 + 1]!,
+        group.position[i * 3 + 2]!,
+      );
+      const half = group.rotY[i]! / 2;
+      tree.quaternion.set(0, Math.sin(half), 0, Math.cos(half));
+      tree.scale.setScalar(group.heightM[i]!);
+    });
+    // Static trees, so the BVH is built once with no margin: it is what makes a
+    // hundred thousand instances cullable at all, and the EO camera's narrow
+    // frustum cheap.
+    mesh.computeBVH({ margin: 0 });
+    mesh.perObjectFrustumCulled = true;
+    // The whole-object test would hide the field as soon as its centre left the
+    // view; per-instance culling is doing the work.
+    mesh.frustumCulled = false;
+    // LODinfo.objects[0] is the mesh itself; the rest are its level children.
+    for (const level of mesh.LODinfo.objects) level.userData.irMaterial = materials.ir;
+    objects.push({
+      mesh,
+      heightM: f.heightM[group.speciesIndex] ?? 20,
+      last: { fov: 0, px: 0, viewM: 0 },
+    });
+  }
+
+  // The thresholds depend on the camera that is drawing and on how big the
+  // target is, which only three knows. Whichever level renders first in a frame
+  // is the one that assigns instances to levels, so every level gets the hook.
+  for (const o of objects) {
+    for (const level of o.mesh.LODinfo.objects) {
+      const base = level.onBeforeRender.bind(level);
+      level.onBeforeRender = (renderTo, scene, camera, geo, mat, group) => {
+        applyLod(o, camera, renderTo, viewM);
+        base(renderTo, scene, camera, geo, mat, group);
+      };
+    }
+  }
+
+  if (treeDebug()) {
+    // `?trees=dbg` also hands the objects to the window, so a probe can read
+    // per-level counts and thresholds without the component logging each frame.
+    (window as unknown as { __trees?: unknown }).__trees = objects;
+    const by = objects.map((o) => `${o.mesh.name} ${o.mesh.instancesCount}`);
+    console.info(
+      `trees: ${objects.length} meshes, ${objects.reduce((n, o) => n + o.mesh.instancesCount, 0)} instances — ${by.join(', ')}`,
+    );
+  }
+
+  return {
+    objects,
+    dispose: () => {
+      for (const o of objects) {
+        o.mesh.removeFromParent();
+        o.mesh.dispose();
+      }
+    },
+  };
+}
+
+function applyLod(o: TreeObject, camera: Camera, renderer: WebGLRenderer, viewM: number): void {
+  const perspective = camera as PerspectiveCamera;
+  const fov = perspective.isPerspectiveCamera ? perspective.fov : 50;
+  const px = targetHeightPx(renderer);
+  if (o.last.fov === fov && o.last.px === px && o.last.viewM === viewM) return;
+  o.last.fov = fov;
+  o.last.px = px;
+  o.last.viewM = viewM;
+  const pin = treeLodPin();
+  if (pin !== null) {
+    // Every level above the pinned one starts beyond anything on the map.
+    const far = 1e7;
+    o.mesh.updateAllLOD(
+      [0, 1, 2, 3].map((i) => (i === 0 ? 0 : i <= pin ? i * 0.001 : far + i)),
+      0,
+    );
+    return;
+  }
+  const d = treeLodDistances(o.heightM, fov, px, viewM);
+  // Level 0 always starts at 0. A tenth of the step as hysteresis stops a tree
+  // flickering between levels while the camera sits on the threshold.
+  o.mesh.updateAllLOD([0, d.lod1M, d.proxyM, d.cullM], 0.1);
+}
+
+/**
+ * Trees for one view.
+ *
+ * `viewM` is the quality setting's draw distance at a 50 degree field of view;
+ * 0 draws nothing (the Low setting). `env` points the sway at the scenario's
+ * wind; without it the trees stand still.
+ */
+export function VegetationMesh({
+  world,
+  viewM,
+  env,
+}: {
+  world: World;
+  viewM: number;
+  env?: SimEnvironment;
+}) {
+  const renderer = useThree((s) => s.gl);
+  const [f, setField] = useState<TreeField | null>(null);
   useEffect(() => {
     let live = true;
-    void loadTrees(world).then((t) => {
-      if (live) setTiles(t);
+    void field(world).then((value) => {
+      if (live) setField(value);
     });
     return () => {
       live = false;
     };
   }, [world]);
-  const lods = useMemo(
-    () =>
-      (viewM > 0 ? tiles : []).map((tile) => {
-        const mesh = new InstancedMesh(GEOMETRY, MATERIAL, tile.count);
-        mesh.instanceMatrix.array.set(tile.matrices);
-        mesh.instanceMatrix.needsUpdate = true;
-        const shade = new Color();
-        for (let i = 0; i < tile.count; i++) {
-          mesh.setColorAt(
-            i,
-            shade.copy(SHADE_LOW).lerp(SHADE_HIGH, ((i * 2654435761) >>> 0) / 2 ** 32),
-          );
-        }
-        mesh.frustumCulled = false;
-        mesh.userData.irMaterial = IR_MATERIALS.trees;
-        const lod = new LOD();
-        lod.position.copy(tile.centre);
-        lod.addLevel(mesh, 0);
-        lod.addLevel(new Object3D(), viewM);
-        return lod;
-      }),
-    [tiles, viewM],
-  );
-  return (
-    <>
-      {lods.map((lod, i) => (
-        <primitive key={i} object={lod} />
-      ))}
-    </>
-  );
+
+  // Added to the scene by hand, not as <primitive>: the objects own GPU
+  // resources whose life has to match the effect's, and a memo that survives an
+  // effect's cleanup (React's development double-mount does exactly that) would
+  // leave the scene holding disposed, detached meshes. Inside the EO view's
+  // portal `scene` is that portal's scene, so each view gets its own copy.
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    if (!f || viewM <= 0 || !treesEnabled()) return;
+    const built = buildObjects(f, renderer, viewM);
+    for (const o of built.objects) scene.add(o.mesh);
+    return built.dispose;
+  }, [f, renderer, scene, viewM]);
+
+  useEffect(() => {
+    if (env) setTreeWind(env.weather.windMps, env.weather.windDirDeg);
+  }, [env]);
+
+  useFrame(() => {
+    setTreeTime(useHudStore.getState().hud?.tMs ?? 0);
+  });
+
+  return null;
 }
