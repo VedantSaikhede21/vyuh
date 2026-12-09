@@ -448,3 +448,32 @@ together): 323 fps without trees, 98 with, 2.2 M extra vertices and 38 extra dra
 a frame. `?trees=0` draws the same build without them, `?trees=dbg` logs the mesh
 list and puts the objects on `window.__trees`, and `?treelod=0|1|2` pins every
 tree to one level so each level's look can be judged on its own.
+
+## 2026-12-09 — Realism R4b: cleared ground, and the field of view a zoom really draws
+
+**Decision 205** (the user's call, asked as a plain choice). The EO/IR head sits
+8 m up and the trees are 20 to 30 m, so on the flat presets the camera stood
+*inside* a canopy: a branch crossed the frame at ×20 zoom and a village at 2 km
+was a wall of leaves, while the sim's sensor model — which reads the heightmap
+and the buildings and never a tree — reported the contact clear. The realism
+plan's own rule is to report such a mismatch rather than fix it in the sim.
+
+The answer chosen is the one a real site gives: **a post stands on cleared
+ground**. No trees within 400 m of a sensor, then thinning back to full density
+by 900 m. The ramp is the point — a hard edge would draw a circle on the map,
+while a thinning one reads as the larger open fields a post would actually sit
+in. Sensors only, not the defended assets: the camera stands at the sensor, and a
+village that lost its trees to a clearing would look wrong and gain nothing.
+Which trees survive the ramp is a hash of the tree's own position, so a replay,
+a still and an e2e baseline all repeat exactly. Still display only.
+
+**And a bug the clearing exposed.** The EO camera zooms with `camera.zoom` and
+leaves `camera.fov` at the sensor's widest, so the detail thresholds were reading
+30° while the picture was drawn at 6° — a village at 2 km came out as faceted
+proxy blobs. The thresholds now divide by the zoom, and the ceiling on how far a
+narrow camera may ask for detail went from 900 m to 3 km (and the proxy's from
+3 km to 9 km), because a 6° camera sees about a seventieth of the ground a 50°
+one does at the same range: holding the real mesh out to 2 km there costs less
+than holding it to 200 m in the map view. Dev-server cost at 1920×1080 on the
+RTX 3050, trees on: S15 map 100 fps, S15 camera on the village at ×5 79, S05 map
+113, S05 camera up the slope 117.

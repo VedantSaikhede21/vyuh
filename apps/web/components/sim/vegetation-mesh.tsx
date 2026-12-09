@@ -7,7 +7,12 @@ import type { Camera, PerspectiveCamera, WebGLRenderer } from 'three';
 import { Vector2 } from 'three';
 import { treeDebug, treeLodPin, treesEnabled } from '@/lib/sim/atmosphere-switch';
 import { useHudStore } from '@/lib/sim/store';
-import { decodeTrees, treeLodDistances, type TreeInstances } from '@/lib/trees/tree-field';
+import {
+  decodeTrees,
+  treeLodDistances,
+  type TreeClearing,
+  type TreeInstances,
+} from '@/lib/trees/tree-field';
 import { farLevelGeometry, treeGeometrySet, type TreeGeometrySet } from '@/lib/trees/tree-geometry';
 import {
   loadTreeModel,
@@ -52,9 +57,12 @@ interface TreeField {
   readonly heightM: number[];
 }
 
-const fields = new WeakMap<World, Promise<TreeField | null>>();
+const fields = new WeakMap<World, Map<string, Promise<TreeField | null>>>();
 
-async function buildField(world: World): Promise<TreeField | null> {
+async function buildField(
+  world: World,
+  clearings: readonly TreeClearing[],
+): Promise<TreeField | null> {
   const meta = world.meta;
   const file = meta?.files.vegetation;
   if (!meta || !file) return null;
@@ -67,7 +75,7 @@ async function buildField(world: World): Promise<TreeField | null> {
     .then((r) => (r.ok ? r.arrayBuffer() : new ArrayBuffer(0)))
     .catch(() => new ArrayBuffer(0));
   if (!buffer.byteLength) return null;
-  const groups = decodeTrees(buffer, world.heightmap, heightRanges);
+  const groups = decodeTrees(buffer, world.heightmap, heightRanges, clearings);
   if (!groups.length) return null;
 
   const builds = new Map<string, SpeciesBuild>();
@@ -97,11 +105,18 @@ async function buildField(world: World): Promise<TreeField | null> {
   };
 }
 
-function field(world: World): Promise<TreeField | null> {
-  let job = fields.get(world);
+function field(world: World, clearings: readonly TreeClearing[]): Promise<TreeField | null> {
+  let byClearing = fields.get(world);
+  if (!byClearing) {
+    byClearing = new Map();
+    fields.set(world, byClearing);
+  }
+  // One preset serves several scenarios, and each clears its own ground.
+  const key = clearings.map((c) => `${c.x},${c.z}`).join(';');
+  let job = byClearing.get(key);
   if (!job) {
-    job = buildField(world).catch(() => null);
-    fields.set(world, job);
+    job = buildField(world, clearings).catch(() => null);
+    byClearing.set(key, job);
   }
   return job;
 }
@@ -207,7 +222,9 @@ function buildObjects(
 
 function applyLod(o: TreeObject, camera: Camera, renderer: WebGLRenderer, viewM: number): void {
   const perspective = camera as PerspectiveCamera;
-  const fov = perspective.isPerspectiveCamera ? perspective.fov : 50;
+  // The EO camera zooms with `camera.zoom` and leaves `fov` at the sensor's
+  // widest, so the field of view actually being drawn is the quotient.
+  const fov = perspective.isPerspectiveCamera ? perspective.fov / (perspective.zoom || 1) : 50;
   const px = targetHeightPx(renderer);
   if (o.last.fov === fov && o.last.px === px && o.last.viewM === viewM) return;
   o.last.fov = fov;
@@ -229,33 +246,46 @@ function applyLod(o: TreeObject, camera: Camera, renderer: WebGLRenderer, viewM:
   o.mesh.updateAllLOD([0, d.lod1M, d.proxyM, d.cullM], 0.1);
 }
 
+/** The clearing list back out of its cache key, so the effect has one dependency. */
+function parseClearings(key: string): TreeClearing[] {
+  if (!key) return [];
+  return key.split(';').map((pair) => {
+    const [x, z] = pair.split(',');
+    return { x: Number(x), z: Number(z) };
+  });
+}
+
 /**
  * Trees for one view.
  *
  * `viewM` is the quality setting's draw distance at a 50 degree field of view;
  * 0 draws nothing (the Low setting). `env` points the sway at the scenario's
- * wind; without it the trees stand still.
+ * wind; without it the trees stand still. `clearings` is the ground the post
+ * stands on, from `postClearings(scenario)`.
  */
 export function VegetationMesh({
   world,
   viewM,
   env,
+  clearings,
 }: {
   world: World;
   viewM: number;
   env?: SimEnvironment;
+  clearings?: readonly TreeClearing[];
 }) {
   const renderer = useThree((s) => s.gl);
   const [f, setField] = useState<TreeField | null>(null);
+  const key = (clearings ?? []).map((c) => `${c.x},${c.z}`).join(';');
   useEffect(() => {
     let live = true;
-    void field(world).then((value) => {
+    void field(world, parseClearings(key)).then((value) => {
       if (live) setField(value);
     });
     return () => {
       live = false;
     };
-  }, [world]);
+  }, [world, key]);
 
   // Added to the scene by hand, not as <primitive>: the objects own GPU
   // resources whose life has to match the effect's, and a memo that survives an

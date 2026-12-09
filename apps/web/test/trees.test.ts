@@ -1,7 +1,12 @@
 import { createHeightmap, type Heightmap } from '@vyuh/sim-core';
 import { describe, expect, it } from 'vitest';
 import {
+  CLEAR_FADE_M,
+  CLEAR_FULL_M,
   decodeTrees,
+  postClearings,
+  TREE_LOD1_RANGE_M,
+  TREE_PROXY_RANGE_M,
   treeLodDistances,
   TREE_RECORD_BYTES,
   TREE_VARIANTS,
@@ -156,7 +161,8 @@ describe('treeLodDistances', () => {
   it('does not let a zoomed camera draw trees without limit', () => {
     const eo = treeLodDistances(55, 0.5, 1080, 4_200);
     expect(eo.cullM).toBeLessThanOrEqual(4_200 * 2);
-    expect(eo.lod1M).toBeLessThanOrEqual(900);
+    expect(eo.lod1M).toBeLessThanOrEqual(TREE_LOD1_RANGE_M[1]);
+    expect(eo.proxyM).toBeLessThanOrEqual(TREE_PROXY_RANGE_M[1]);
   });
 
   it('gives the map view about the draw distance its quality setting asks for', () => {
@@ -176,5 +182,85 @@ describe('treeLodDistances', () => {
     const short = treeLodDistances(30, MAP_FOV, 768, 4_200);
     expect(tall.lod1M).toBeGreaterThanOrEqual(short.lod1M);
     expect(tall.proxyM).toBeGreaterThan(short.proxyM);
+  });
+});
+
+describe('the cleared ground a post stands on', () => {
+  // A grid of trees over the whole preset, so a clearing can be counted against it.
+  const grid = (() => {
+    const records: { u: number; v: number; kind: number; scale: number }[] = [];
+    for (let i = 0; i < 60; i++) {
+      for (let j = 0; j < 60; j++) {
+        records.push({ u: (i + 0.5) / 60, v: (j + 0.5) / 60, kind: 0, scale: 128 });
+      }
+    }
+    return bin(records);
+  })();
+  const total = (buffer: ArrayBuffer, clearings: { x: number; z: number }[]) =>
+    decodeTrees(buffer, flatMap(), RANGES, clearings).reduce((n, g) => n + g.count, 0);
+
+  /** Distance from the clearing's centre to the nearest tree left standing. */
+  function nearestKept(clearings: { x: number; z: number }[]): number {
+    const groups = decodeTrees(grid, flatMap(), RANGES, clearings);
+    let best = Infinity;
+    for (const g of groups) {
+      for (let i = 0; i < g.count; i++) {
+        // Positions are three coordinates: z is -north, and the clearing is in sim x/z.
+        const d = Math.hypot(
+          g.position[i * 3]! - clearings[0]!.x,
+          -g.position[i * 3 + 2]! - clearings[0]!.z,
+        );
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  }
+
+  it('leaves the full field standing when there is no post', () => {
+    expect(total(grid, [])).toBe(3600);
+  });
+
+  it('takes every tree inside the cleared core', () => {
+    expect(nearestKept([{ x: 0, z: 0 }])).toBeGreaterThan(CLEAR_FULL_M);
+  });
+
+  it('thins rather than cuts between the core and full density', () => {
+    const kept = total(grid, [{ x: 0, z: 0 }]);
+    // The ring between the two radii must keep some trees and lose some.
+    const insideFade = 3600 - kept;
+    expect(insideFade).toBeGreaterThan(0);
+    const area = Math.PI * CLEAR_FADE_M ** 2;
+    const allInFade = (area / SIZE_M ** 2) * 3600;
+    expect(insideFade).toBeLessThan(allInFade);
+  });
+
+  it('is the same clearing every time', () => {
+    const a = total(grid, [{ x: 120, z: -300 }]);
+    const b = total(grid, [{ x: 120, z: -300 }]);
+    expect(a).toBe(b);
+    expect(a).not.toBe(total(grid, [{ x: -500, z: 200 }]));
+  });
+
+  it('clears around each post', () => {
+    const one = total(grid, [{ x: -400, z: -400 }]);
+    const two = total(grid, [
+      { x: -400, z: -400 },
+      { x: 400, z: 400 },
+    ]);
+    expect(two).toBeLessThan(one);
+  });
+
+  it('takes the sensor sites, once each, and not the assets', () => {
+    const clearings = postClearings({
+      sensors: [
+        { x: 150, z: -950 },
+        { x: 150, z: -950 },
+        { x: 10, z: 20 },
+      ],
+    });
+    expect(clearings).toEqual([
+      { x: 150, z: -950 },
+      { x: 10, z: 20 },
+    ]);
   });
 });

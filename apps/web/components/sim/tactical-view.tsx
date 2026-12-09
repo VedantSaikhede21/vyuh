@@ -13,6 +13,7 @@ import { Environment } from './environment';
 import { useSimRuntime } from './sim-context';
 import { SiteMarkers } from './site-markers';
 import { TerrainMesh } from './terrain-mesh';
+import { postClearings } from '@/lib/trees/tree-field';
 import { VegetationMesh } from './vegetation-mesh';
 import { SelectedFraming } from './selected-framing';
 import { TrackLabelAnchors } from './track-labels';
@@ -43,13 +44,19 @@ export function TacticalScene({
     [runtime],
   );
   const quality = resolveQuality(useSettings().graphics);
+  const clearings = useMemo(() => postClearings(runtime.scenario), [runtime]);
   return (
     <>
       <PerspectiveCamera makeDefault position={start} fov={50} near={5} far={40_000} />
       <Environment env={env} variant="tactical" site={site} />
       <TerrainMesh world={runtime.world} look={look} quality={quality} edgeFade encoded />
       <BuildingsMesh index={runtime.world.buildings} roofStyle={roofStyleOf(runtime.world)} />
-      <VegetationMesh world={runtime.world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
+      <VegetationMesh
+        world={runtime.world}
+        viewM={QUALITY_FEATURES[quality].treeViewM}
+        env={env}
+        clearings={clearings}
+      />
       <SiteMarkers />
       <ZoneMarkers />
       <Drones />

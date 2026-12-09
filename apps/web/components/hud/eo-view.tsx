@@ -10,6 +10,7 @@ import { Environment } from '@/components/sim/environment';
 import { useSimRuntime } from '@/components/sim/sim-context';
 import { TerrainMesh } from '@/components/sim/terrain-mesh';
 import { VegetationMesh } from '@/components/sim/vegetation-mesh';
+import { postClearings } from '@/lib/trees/tree-field';
 import { eoSensor, type Commands } from '@/lib/sim/commands';
 import { QUALITY_FEATURES, resolveQuality } from '@/lib/gpu-tier';
 import { useSettings } from '@/lib/settings';
@@ -219,6 +220,7 @@ export function EoScene() {
   const look = useMemo(() => environmentLook(env, 'eo'), [env]);
   const site = useMemo(() => atmosphereSite(rt.scenario.terrain.preset, rt.world), [rt]);
   const quality = resolveQuality(useSettings().graphics);
+  const clearings = useMemo(() => postClearings(rt.scenario), [rt]);
 
   const eoScene = useMemo(() => new Scene(), []);
   const camera = useMemo(
@@ -286,7 +288,12 @@ export function EoScene() {
           <Environment env={env} variant="eo" ir={mode === 'IR'} site={site} />
           <TerrainMesh world={rt.world} look={look} quality={quality} encoded={false} />
           <BuildingsMesh index={rt.world.buildings} roofStyle={roofStyleOf(rt.world)} />
-          <VegetationMesh world={rt.world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
+          <VegetationMesh
+            world={rt.world}
+            viewM={QUALITY_FEATURES[quality].treeViewM}
+            env={env}
+            clearings={clearings}
+          />
           <Drones />
         </>,
         eoScene,

@@ -36,11 +36,82 @@ export interface TreeInstances {
 }
 
 /** 32-bit mix, so a tree's variant and facing follow from where it stands. */
+/** A record's quantised x (and z) back to sim metres over the preset. */
+function simX(xi: number, map: Heightmap): number {
+  return (xi / 65535) * map.sizeM - map.sizeM / 2;
+}
+function simZ(zi: number, map: Heightmap): number {
+  return (zi / 65535) * map.sizeM - map.sizeM / 2;
+}
+
 function hash(x: number, z: number, salt: number): number {
   let h = (Math.imul(x, 73856093) ^ Math.imul(z, 19349663) ^ Math.imul(salt, 83492791)) | 0;
   h = Math.imul(h ^ (h >>> 16), 2246822507);
   h = Math.imul(h ^ (h >>> 13), 3266489909);
   return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** A sited sensor or a defended asset, in sim x/z metres. */
+export interface TreeClearing {
+  readonly x: number;
+  readonly z: number;
+}
+
+/**
+ * The cleared ground a post stands on.
+ *
+ * The EO/IR head sits 8 m up and the trees are 20 to 30 m, so on the flat
+ * presets a tree anywhere near the post crosses the picture while the sim's
+ * sensor model -- which reads the heightmap and the buildings and never a tree
+ * -- reports the contact clear. A defended site has cleared ground around it
+ * for exactly this reason, so the trees go: none at all inside `CLEAR_FULL_M`,
+ * then thinning back to full density by `CLEAR_FADE_M`. The ramp matters: a hard
+ * edge would draw a circle on the map, while a thinning one reads as the larger
+ * open fields a post would actually sit in.
+ *
+ * Display only, and deterministic -- which trees survive is a hash of the tree's
+ * own position, so a replay and a still repeat exactly.
+ */
+export const CLEAR_FULL_M = 400;
+export const CLEAR_FADE_M = 900;
+
+/**
+ * The sensor sites in a scenario, as clearings.
+ *
+ * Sensors only, not the defended assets: the camera stands at the sensor, and
+ * the assets are objectives in their own right -- a village that lost its trees
+ * to a clearing would look wrong and gain nothing.
+ */
+export function postClearings(scenario: {
+  readonly sensors: readonly { readonly x: number; readonly z: number }[];
+}): TreeClearing[] {
+  const out: TreeClearing[] = [];
+  for (const s of scenario.sensors) {
+    if (!out.some((c) => c.x === s.x && c.z === s.z)) out.push({ x: s.x, z: s.z });
+  }
+  return out;
+}
+
+/** False when a tree at x/z (sim metres) falls inside a clearing. */
+export function clearingKeeps(
+  x: number,
+  z: number,
+  clearings: readonly TreeClearing[],
+  xi: number,
+  zi: number,
+): boolean {
+  if (clearings.length === 0) return true;
+  let nearest = Infinity;
+  for (const c of clearings) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    if (d < nearest) nearest = d;
+  }
+  if (nearest >= CLEAR_FADE_M) return true;
+  if (nearest <= CLEAR_FULL_M) return false;
+  const t = (nearest - CLEAR_FULL_M) / (CLEAR_FADE_M - CLEAR_FULL_M);
+  // Smoothstep, so the density rises gently at both ends of the ramp.
+  const keep = t * t * (3 - 2 * t);
+  return hash(xi, zi, 3) / 4294967296 < keep;
 }
 
 /**
@@ -54,6 +125,7 @@ export function decodeTrees(
   buffer: ArrayBuffer,
   map: Heightmap,
   heightRanges: readonly (readonly [number, number])[],
+  clearings: readonly TreeClearing[] = [],
 ): TreeInstances[] {
   const view = new DataView(buffer);
   const total = Math.floor(buffer.byteLength / TREE_RECORD_BYTES);
@@ -73,6 +145,10 @@ export function decodeTrees(
     }
     const x = view.getUint16(at, true);
     const z = view.getUint16(at + 2, true);
+    if (!clearingKeeps(simX(x, map), simZ(z, map), clearings, x, z)) {
+      slot[i] = -1;
+      continue;
+    }
     const g = kind * TREE_VARIANTS + (hash(x, z, 1) % TREE_VARIANTS);
     slot[i] = g;
     counts[g]!++;
@@ -95,7 +171,6 @@ export function decodeTrees(
   }
 
   const filled = new Int32Array(groups);
-  const half = map.sizeM / 2;
   for (let i = 0; i < total; i++) {
     const g = slot[i]!;
     if (g < 0) continue;
@@ -104,8 +179,8 @@ export function decodeTrees(
     const at = i * TREE_RECORD_BYTES;
     const xi = view.getUint16(at, true);
     const zi = view.getUint16(at + 2, true);
-    const x = (xi / 65535) * map.sizeM - half;
-    const z = (zi / 65535) * map.sizeM - half;
+    const x = simX(xi, map);
+    const z = simZ(zi, map);
     const p = toThree({ x, y: sampleHeight(map, x, z), z });
     group.position[k * 3] = p.x;
     group.position[k * 3 + 1] = p.y;
@@ -124,13 +199,17 @@ export function decodeTrees(
  *
  * Level 0 is 11k to 43k triangles and level 1 about a tenth of that, so level 0
  * only pays while the tree covers more pixels than it has triangles. The
- * thresholds are clamped in metres as well, because a narrow camera (the EO
- * view zoomed in) would otherwise ask for full detail across a whole valley.
+ * thresholds are clamped in metres as well, as a floor against a camera so wide
+ * that nothing would ever reach level 0, and a ceiling on how far a narrow one
+ * may ask for detail. The ceiling is generous: a 6 degree camera sees about a
+ * seventieth of the ground a 50 degree one does at the same range, so holding
+ * the real mesh out to 1.7 km there costs less than holding it to 200 m here,
+ * and a village at 2 km reads as trees rather than as faceted blobs.
  */
 export const TREE_LOD1_PX = 150;
 export const TREE_PROXY_PX = 34;
-export const TREE_LOD1_RANGE_M = [120, 900] as const;
-export const TREE_PROXY_RANGE_M = [500, 3_000] as const;
+export const TREE_LOD1_RANGE_M = [120, 3_000] as const;
+export const TREE_PROXY_RANGE_M = [500, 9_000] as const;
 
 /** Vertical field of view the quality setting's tree distance was chosen at. */
 export const TREE_REF_FOV_DEG = 50;

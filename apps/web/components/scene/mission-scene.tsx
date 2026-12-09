@@ -12,6 +12,7 @@ import { SimRuntimeContext } from '@/components/sim/sim-context';
 import { SiteMarkers } from '@/components/sim/site-markers';
 import { TerrainMesh } from '@/components/sim/terrain-mesh';
 import { VegetationMesh } from '@/components/sim/vegetation-mesh';
+import { postClearings } from '@/lib/trees/tree-field';
 import { ZoneMarkers } from '@/components/sim/zone-markers';
 import { QUALITY_FEATURES, resolveQuality } from '@/lib/gpu-tier';
 import { shotPose, type Shot } from '@/lib/scene/shots';
@@ -106,6 +107,7 @@ export function MissionScene({
   const look = useMemo(() => environmentLook(env, 'tactical'), [env]);
   const site = useMemo(() => atmosphereSite(scenario.terrain.preset, world), [scenario, world]);
   const quality = resolveQuality(useSettings().graphics);
+  const clearings = useMemo(() => postClearings(scenario), [scenario]);
   const pose = useMemo(() => shotPose(scenario, shot), [scenario, shot]);
   return (
     <Canvas
@@ -124,7 +126,12 @@ export function MissionScene({
         <Environment env={env} variant="tactical" site={site} />
         <TerrainMesh world={world} look={look} quality={quality} edgeFade encoded />
         <BuildingsMesh index={world.buildings} roofStyle={roofStyleOf(world)} />
-        <VegetationMesh world={world} viewM={QUALITY_FEATURES[quality].treeViewM} env={env} />
+        <VegetationMesh
+          world={world}
+          viewM={QUALITY_FEATURES[quality].treeViewM}
+          env={env}
+          clearings={clearings}
+        />
         <SiteMarkers />
         <ZoneMarkers />
         {children}
