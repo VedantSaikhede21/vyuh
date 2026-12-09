@@ -85,9 +85,9 @@ from `scripts/trees/species.mjs`. Sizes in KB. Sources and licences in
 
 Placement ships with each terrain preset as `vegetation.bin`, 6 bytes a tree
 (position, species index, size), written by `scripts/terrain/place_trees.py` and
-versioned by `meta.vegetationVersion`: JK_MOUNTAIN 101,917 trees / 597 KB,
+versioned by `meta.vegetationVersion`: JK_MOUNTAIN 263,842 trees / 1.5 MB,
 PUNJAB_PLAINS 124,369 / 729 KB, URBAN_GENERIC 50,238 / 294 KB. Preset totals stay
-inside the 10 MB budget at 3.5 / 4.4 / 5.8 MB.
+inside the 10 MB budget at 4.6 / 4.6 / 6.0 MB.
 
 Per-tree cost, level 0 → level 1: fir 43.4k → 4.8k triangles, deodar 38.2k → 4.3k,
 chinar 37.9k → 4.1k, shisham 22.8k → 2.2k, poplar 17.2k → 1.5k, bluepine 16.0k →

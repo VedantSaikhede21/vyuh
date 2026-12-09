@@ -477,3 +477,27 @@ one does at the same range: holding the real mesh out to 2 km there costs less
 than holding it to 200 m in the map view. Dev-server cost at 1920×1080 on the
 RTX 3050, trees on: S15 map 100 fps, S15 camera on the village at ×5 79, S05 map
 113, S05 camera up the slope 117.
+
+## 2026-12-09 — Realism R4b: forest density and how far trees are drawn
+
+**Decision 206.** With the renderer finally showing the models, two numbers set in
+the dark were visibly wrong, and both were raised after measuring.
+
+**Forest density.** `forest` spacing was 9 m — about 12,000 stems a square
+kilometre, which on screen is scattered trees on a green slope, not forest. It is
+now 5.5 m (≈ 33,000/km², the low end of a natural Himalayan fir and deodar stand
+at 30,000 to 60,000), and `treeline` 17 → 11 m. The binding constraint turned out
+not to be the spacing but `TREE_CAP`, which clipped J&K at 180,000; raised to
+300,000. J&K now ships 263,842 trees (was 101,917) in a 1.5 MB `vegetation.bin`,
+preset 4.6 MB against the 10 MB budget. PUNJAB_PLAINS and URBAN_GENERIC are
+**byte-identical** — neither uses the forest niches — so only J&K's `displayHash`
+moved, and nothing a recorded session reads changed.
+
+**Draw distance.** The High setting drew trees to 4.2 km, which left the far half
+of the Punjab plain bare while its near half was wooded — an obvious line across
+the map. Raised to 9 km, where the far trees are proxies of a few dozen triangles
+culled per instance against the BVH.
+
+Dev-server cost at 1920×1080 on the RTX 3050, both changes in: S05 map 65 fps
+(113 before), S05 camera up the slope 47 (117), S15 map 74 (100). The floor is 30.
+A production build and the real FPS run are still owed.

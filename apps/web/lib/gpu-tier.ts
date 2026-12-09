@@ -46,7 +46,7 @@ export interface QualityFeatures {
 }
 
 export const QUALITY_FEATURES: Record<GraphicsQuality, QualityFeatures> = {
-  HIGH: { detail: true, shadowPx: 1024, treeViewM: 4200 },
+  HIGH: { detail: true, shadowPx: 1024, treeViewM: 9000 },
   MEDIUM: { detail: false, shadowPx: 512, treeViewM: 2000 },
   LOW: { detail: false, shadowPx: 0, treeViewM: 0 },
 };

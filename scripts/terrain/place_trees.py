@@ -48,9 +48,11 @@ VEGETATION_VERSION = 2
 TREE_RECORD = np.dtype([("x", "<u2"), ("z", "<u2"), ("kind", "u1"), ("scale", "u1")])
 
 #: No preset may ship more than this many trees; the densest niches are thinned
-#: first. The renderer instances them, so the cost is per visible tree, but the
-#: file and its decode are not free.
-TREE_CAP = 180_000
+#: first. The renderer instances them and culls per instance against a BVH, so
+#: the cost is per *visible* tree, but the file and its decode are not free.
+#: Raised from 180,000 in realism R4b, where the cap, not the spacing, was what
+#: made J&K's forests read as scattered trees (measured: see decision 206).
+TREE_CAP = 300_000
 
 #: Slope beyond which trees do not hold (rise over run); about 38 degrees.
 MAX_SLOPE = 0.78
@@ -72,9 +74,14 @@ FOREST_MIN_TREE = 0.22
 TREELINE_MIN_TREE = 0.10
 
 #: Metres between trees, per niche. Rows are tighter than open forest.
+#:
+#: `forest` at 5.5 m is about 33,000 stems a square kilometre, the low end of a
+#: natural Himalayan fir and deodar stand (30,000 to 60,000). The first pass used
+#: 9 m, which is 12,000 and reads on screen as scattered trees on a green slope
+#: rather than as forest; the renderer has the headroom (realism R4b).
 SPACING_M = {
-    "forest": 9.0,
-    "treeline": 17.0,
+    "forest": 5.5,
+    "treeline": 11.0,
     "valley": 15.0,
     "fieldEdge": 5.0,
     "waterway": 5.5,

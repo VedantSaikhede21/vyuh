@@ -1,36 +1,57 @@
 {
   "step": "r4-trees",
-  "takenAt": "2026-12-09T06:36:34.122Z",
+  "takenAt": "2026-12-09T06:48:39.351Z",
   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "commit": "d03bcf9",
+  "commit": "d01970d",
   "uncommittedWebFiles": [
-    "M components/hud/eo-view.tsx",
-    " M components/scene/mission-scene.tsx",
-    " M components/sim/tactical-view.tsx",
-    " M components/sim/vegetation-mesh.tsx",
-    " M e2e/reference/r4-trees/01-s15-tactical.jpg",
-    " M e2e/reference/r4-trees/02-s15-eo-drone-2km.jpg",
-    " M e2e/reference/r4-trees/03-s15-eo-village.jpg",
-    " M e2e/reference/r4-trees/04-s05-tactical.jpg",
+    "M e2e/reference/r4-trees/04-s05-tactical.jpg",
     " M e2e/reference/r4-trees/05-s05-eo-slope.jpg",
-    " M e2e/reference/r4-trees/06-s13-night-ir.jpg",
-    " M e2e/reference/r4-trees/07-urban-d5s2-eo-street.jpg",
-    " M e2e/reference/r4-trees/08-s06-dusk.jpg",
     " M e2e/reference/r4-trees/shots.json",
-    " M lib/trees/tree-field.ts",
-    " M test/trees.test.ts",
+    " M lib/gpu-tier.ts",
+    " M public/terrain/JK_MOUNTAIN/meta.json",
+    " M public/terrain/JK_MOUNTAIN/vegetation.bin",
     "?? e2e/reference/live-player.jpg",
     "?? e2e/reference/train-list.jpg"
   ],
   "shots": [
     {
+      "file": "01-s15-tactical.jpg",
+      "url": "/dev/hero?s=S15&t=70&defend=0&pause=1",
+      "simTMs": 70050
+    },
+    {
       "file": "02-s15-eo-drone-2km.jpg",
       "url": "/dev/hero?s=S15&t=24&defend=0&select=threat&main=camera",
-      "simTMs": 30000
+      "simTMs": 31000
     },
     {
       "file": "03-s15-eo-village.jpg",
       "url": "/dev/hero?s=S15&t=70&defend=0&aim=165,-0.4&fov=6&main=camera&pause=1",
+      "simTMs": 70050
+    },
+    {
+      "file": "04-s05-tactical.jpg",
+      "url": "/dev/hero?s=S05&t=70&pause=1",
+      "simTMs": 70050
+    },
+    {
+      "file": "05-s05-eo-slope.jpg",
+      "url": "/dev/hero?s=S05&t=70&aim=95,5&fov=30&main=camera&pause=1",
+      "simTMs": 70050
+    },
+    {
+      "file": "06-s13-night-ir.jpg",
+      "url": "/dev/hero?s=S13&t=60&ir=1&aim=15,1&fov=30&main=camera&pause=1",
+      "simTMs": 60050
+    },
+    {
+      "file": "07-urban-d5s2-eo-street.jpg",
+      "url": "/dev/hero?s=session&t=20&hour=12:00&aim=46,-1.5&fov=30&main=camera&pause=1",
+      "simTMs": 20050
+    },
+    {
+      "file": "08-s06-dusk.jpg",
+      "url": "/dev/hero?s=S06&t=70&hour=17:20&pause=1",
       "simTMs": 70050
     }
   ]

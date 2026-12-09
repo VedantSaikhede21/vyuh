@@ -266,14 +266,16 @@ sim clock; `?trees=0`, `?trees=dbg` and `?treelod=0|1|2`. Dev-server cost at
 1920×1080 on the RTX 3050 (S15, map view and EO inset together): 323 fps without
 trees, 98 with.
 
+The mismatch this plan's last Do bullet asks for was found and reported: the EO/IR
+head sits 8 m up and the trees are 20–30 m, so on the flat presets the camera
+stood inside a canopy while the sim's sensor model, which never reads a tree,
+reported the contact clear. Settled by the user as cleared ground around each
+sensor, not by changing the sim (decision 205). Forest density and draw distance
+were raised after measuring (decision 206).
+
 **R4b — still open:** the octahedral impostor as the farthest level (no
 WebGL-capable package exists; the candidates are all WebGPU-only, so this is ours
-to write) and tree shadows, which wait on R2b's cascaded shadow maps. **A mismatch
-to settle first, as this plan's last Do bullet requires:** the EO/IR sensor sits
-8 m up and the trees are 20–30 m, so on the flat presets the camera now stands
-inside a canopy and a branch crosses the frame at high zoom, while the sim's
-sensor model never reads a tree and reports the target clear. Reported, not fixed
-in the sim.
+to write) and tree shadows, which wait on R2b's cascaded shadow maps.
 
 **Do**
 - Make each species with EZ-Tree (MIT licence, exports GLB) from its pine, aspen, ash and oak presets, tuned to the shapes above. Three variants per species. Use Poly Haven scanned trees where a close match exists.
